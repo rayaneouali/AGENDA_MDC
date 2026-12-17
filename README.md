@@ -8,8 +8,10 @@
 
 Une nouvelle section s'ajoute avec **une seule ligne en base**.
 
-- **Accueil** : tâches urgentes non terminées, tâches manquées et tâches des 7 prochains jours, avec un changement de statut en un clic.
-- **Un calendrier par section** : vues Jour, Semaine, Mois et Liste, glisser-déposer, création d'une tâche en sélectionnant un créneau.
+- **Accueil** : tâches urgentes non terminées, tâches manquées et tâches des 7 prochains jours, avec un changement de statut en un clic. Les compteurs s'animent et montrent la part de chaque section.
+- **Un calendrier par section** : vues Jour, Semaine, Mois et Liste, création d'une tâche en sélectionnant un créneau (2 clics : le créneau, puis « Ajouter la tâche »).
+  - **Aperçu au survol** (ordinateur) : toute la tâche d'un coup d'œil, sans l'ouvrir.
+  - **Glisser-déposer** pour changer l'heure ou le jour : la nouvelle heure s'affiche pendant le déplacement. Si la base refuse le changement, la tâche revient à sa place et un message dit pourquoi. Essayer de déplacer une tâche qu'on n'a pas le droit de déplacer affiche aussi la raison.
 - **Calendrier Global** : les 3 sections ensemble, chacune dans sa couleur, avec une légende qui sert de filtre (un clic masque ou affiche une section). Il ne montre que ce que la personne a le droit de voir. Il n'apparaît que pour ceux qui voient au moins 2 sections.
 - **Tâches** : titre et heure obligatoires ; fin, véhicule, client, adresse (avec lien itinéraire), statut, badge **URGENT** et personne assignée en option.
 - **Équipe** (admin) : inviter par email, donner un rôle dans chaque section en un clic, retirer un accès, désactiver ou réactiver un compte.

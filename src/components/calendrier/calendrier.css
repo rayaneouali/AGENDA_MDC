@@ -167,6 +167,50 @@
   border-radius: 9999px;
 }
 
+/* ---- Glisser-déposer ------------------------------------------------------ */
+/* Tâche déplaçable : curseur « main » */
+.calendrier .evt[draggable="true"],
+.calendrier .evt:has(> [class*="resizer"]) { cursor: grab; }
+
+/* La copie qui suit le pointeur : soulevée, la nouvelle heure bien visible */
+.calendrier .evt:has(.evt-miroir) {
+  filter: brightness(1.18);
+  box-shadow: inset 3px 0 0 var(--evt-c), 0 0 0 1.5px rgb(var(--evt-rgb) / 0.95), 0 22px 44px -14px rgb(0 0 0 / 0.95) !important;
+  cursor: grabbing;
+}
+.calendrier .evt-miroir .evt-heure {
+  opacity: 1;
+  font-weight: 700;
+  border-radius: 9999px;
+  padding: 0 0.4rem;
+  background: rgb(0 0 0 / 0.45);
+}
+
+/* La place d'origine reste visible, en transparence, pendant le déplacement */
+.calendrier .evt:has(.evt-glisse) { opacity: 0.35; }
+
+/* Tâche qui vient d'être déplacée : un éclair de confirmation */
+.calendrier .evt:has(.evt-eclair) { animation: evt-eclair 1.2s var(--ease-doux); }
+@keyframes evt-eclair {
+  0% {
+    filter: brightness(1.8) saturate(1.3);
+    box-shadow: inset 3px 0 0 var(--evt-c), 0 0 0 2px rgb(var(--evt-rgb) / 0.95), 0 0 0 0 rgb(var(--evt-rgb) / 0.55);
+  }
+  100% {
+    filter: none;
+    box-shadow: inset 3px 0 0 var(--evt-c), 0 0 0 2px rgb(var(--evt-rgb) / 0), 0 0 0 14px rgb(var(--evt-rgb) / 0);
+  }
+}
+
+/* ---- Aperçu au survol (affiché par-dessus la page, hors du calendrier) ----- */
+.apercu-tache { animation: apercu-entree 0.24s var(--ease-doux) both; }
+.apercu-tache[data-cote="droite"] { --apercu-dx: -8px; }
+.apercu-tache[data-cote="gauche"] { --apercu-dx: 8px; }
+.apercu-tache[data-cote="dessous"] { --apercu-dy: -6px; }
+@keyframes apercu-entree {
+  from { opacity: 0; transform: translate(var(--apercu-dx, 0), var(--apercu-dy, 0)) scale(0.97); }
+}
+
 /* ---- Indicateur « maintenant » ------------------------------------------------ */
 .calendrier [class*="now-indicator"],
 .calendrier .fc-now-indicator { --fc-forma-primary: #ff4d5e; }

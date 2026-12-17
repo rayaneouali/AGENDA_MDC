@@ -33,6 +33,22 @@ export function peutChangerStatut(ctx: Contexte, t: Pick<Tache, "section_id" | "
   return roleDans(ctx, t.section_id) === "employe" && t.assignee_id === ctx.moi.id;
 }
 
+/**
+ * Pourquoi je ne peux pas déplacer (changer l'horaire de) cette tâche : affiché
+ * quand on essaie de la faire glisser dans le calendrier. null si je le peux.
+ */
+export function pourquoiNonDeplacable(
+  ctx: Contexte,
+  t: Pick<Tache, "section_id" | "cree_par" | "assignee_id"> & { createur?: { nom: string | null; email: string } | null },
+): string | null {
+  if (peutModifierEntierement(ctx, t)) return null;
+  if (roleDans(ctx, t.section_id) === "employe" && t.assignee_id === ctx.moi.id) {
+    const qui = t.createur ? (t.createur.nom?.trim() || t.createur.email) : "votre responsable";
+    return `Cette tâche vous a été confiée par ${qui} : vous pouvez changer son statut, mais pas son horaire.`;
+  }
+  return "Vous ne pouvez pas changer l'horaire de cette tâche.";
+}
+
 export function peutSupprimer(ctx: Contexte, t: Pick<Tache, "section_id">) {
   return estEncadrement(ctx, t.section_id);
 }

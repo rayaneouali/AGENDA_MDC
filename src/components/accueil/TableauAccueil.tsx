@@ -55,13 +55,15 @@ export function TableauAccueil({ initial, prenom }: { initial: Accueil; prenom: 
 
   const jours = useMemo(() => parJour(accueil.prochaines), [accueil.prochaines]);
   const aujourdhui = versParis(accueil.calculeLe);
-  const nbAujourdhui = accueil.prochaines.filter((t) => versParis(t.debut).hasSame(aujourdhui, "day")).length;
+  const duJour = accueil.prochaines.filter((t) => versParis(t.debut).hasSame(aujourdhui, "day"));
+  // Sous chaque compteur, la part de chaque section (seulement si l'on en voit plusieurs).
+  const repartition = ctx.sections.length > 1;
 
   const stats = [
-    { id: "urgentes", libelle: "Urgentes", court: "Urgentes", valeur: accueil.urgentes.length, couleur: "#ff4d5e", icone: Flame },
-    { id: "manquees", libelle: "Manquées", court: "Manquées", valeur: accueil.manquees.length, couleur: "#ff8f9a", icone: AlarmClockOff },
-    { id: "prochaines", libelle: "Aujourd'hui", court: "Auj.", valeur: nbAujourdhui, couleur: "#8052ff", icone: Sparkles },
-    { id: "prochaines", libelle: "7 prochains jours", court: "7 jours", valeur: accueil.prochaines.length, couleur: "#ffb829", icone: CalendarRange },
+    { id: "urgentes", libelle: "Urgentes", court: "Urgentes", taches: accueil.urgentes, couleur: "#ff4d5e", icone: Flame },
+    { id: "manquees", libelle: "Manquées", court: "Manquées", taches: accueil.manquees, couleur: "#ff8f9a", icone: AlarmClockOff },
+    { id: "prochaines", libelle: "Aujourd'hui", court: "Auj.", taches: duJour, couleur: "#8052ff", icone: Sparkles },
+    { id: "prochaines", libelle: "7 prochains jours", court: "7 jours", taches: accueil.prochaines, couleur: "#ffb829", icone: CalendarRange },
   ];
 
   return (
@@ -89,12 +91,17 @@ export function TableauAccueil({ initial, prenom }: { initial: Accueil; prenom: 
                 style={{ background: s.couleur }}
               />
               <s.icone className="relative hidden size-4 md:block" style={{ color: s.couleur }} />
-              <span className="relative block text-[2rem] font-extralight leading-none tracking-[-0.04em] text-white tabular-nums md:mt-5 md:text-[4rem]">{s.valeur}</span>
+              <span className="relative block text-[2rem] font-extralight leading-none tracking-[-0.04em] text-white tabular-nums md:mt-5 md:text-[4rem]">
+                {/* Le nombre « monte » de 0 à sa valeur (voir .compteur dans globals.css). */}
+                <span className="compteur" style={{ "--n": s.taches.length, animationDelay: `${260 + i * 70}ms` } as React.CSSProperties} aria-hidden="true" />
+                <span className="sr-only">{s.taches.length}</span>
+              </span>
               <span className="relative mt-1.5 flex items-center gap-1.5 text-[0.7rem] text-cendre md:mt-2 md:text-[0.8rem]">
                 <span className="size-1.5 shrink-0 rounded-full md:hidden" style={{ background: s.couleur }} />
                 <span className="md:hidden">{s.court}</span>
                 <span className="hidden md:inline">{s.libelle}</span>
               </span>
+              {repartition && <Repartition taches={s.taches} delai={420 + i * 70} />}
             </a>
           ))}
         </div>
@@ -200,6 +207,25 @@ function Rubrique({
       </div>
       {children}
     </section>
+  );
+}
+
+/** Part de chaque section dans un compteur : une barre aux couleurs des sections. */
+function Repartition({ taches, delai }: { taches: Tache[]; delai: number }) {
+  const ctx = useContexte();
+  const parts = ctx.sections.map((s) => ({ ...s, n: taches.filter((t) => t.section_id === s.id).length })).filter((p) => p.n > 0);
+  return (
+    <span className="relative mt-3 flex h-1 w-full gap-0.5 overflow-hidden rounded-full bg-white/[0.06] md:mt-5 md:h-1.5">
+      {parts.map((p) => (
+        <span
+          key={p.id}
+          title={`${p.nom} : ${p.n}`}
+          className="repartition-segment h-full rounded-full"
+          style={{ flexGrow: p.n, background: p.couleur, animationDelay: `${delai}ms` }}
+        />
+      ))}
+      {parts.length > 0 && <span className="sr-only">dont {parts.map((p) => `${p.nom} ${p.n}`).join(", ")}</span>}
+    </span>
   );
 }
 

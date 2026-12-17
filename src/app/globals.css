@@ -244,6 +244,29 @@
   color: transparent;
 }
 
+/* Compteurs de l'accueil : le nombre « monte » de 0 à sa valeur, en CSS seul
+   (rien à attendre du script, aucun clignotement au chargement). Si la valeur
+   change ensuite (temps réel), il glisse vers la nouvelle. */
+@property --n {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
+.compteur {
+  counter-reset: compteur var(--n);
+  transition: --n 0.8s var(--ease-doux);
+  animation: compter 1.2s var(--ease-doux) backwards;
+}
+.compteur::after { content: counter(compteur); }
+@keyframes compter { from { --n: 0; } }
+
+/* Part de chaque section sous un compteur : la barre se remplit depuis la gauche. */
+.repartition-segment {
+  transform-origin: left;
+  animation: repartition 0.9s var(--ease-doux) backwards;
+}
+@keyframes repartition { from { transform: scaleX(0); } }
+
 /* Carte d'une tâche manquée : mêmes hachures rouges que dans les calendriers
    (les pointillés sont réservés aux tâches créées par un employé). */
 .carte-manquee {

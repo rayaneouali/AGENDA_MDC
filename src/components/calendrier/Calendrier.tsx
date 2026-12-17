@@ -24,9 +24,10 @@ import { tachesPeriode, estManquee, type FiltresCalendrier } from "@/lib/domaine
 import { modifierTache } from "@/lib/domaine/mutations";
 import { FUSEAU, jourCourt, versParis } from "@/lib/domaine/dates";
 import { nomAffiche, ORIGINES } from "@/lib/domaine/libelles";
-import { assignablesDans, estEncadrement, peutCreerDans, peutModifierEntierement, sectionParDefaut } from "@/lib/domaine/regles";
+import { assignablesDans, estEncadrement, peutCreerDans, peutModifierEntierement, pourquoiNonDeplacable, sectionParDefaut } from "@/lib/domaine/regles";
 import { canauxRgb, couleurSection, melangerAvecFond } from "@/lib/domaine/sections";
 import type { PersonneResume, Section, Tache } from "@/lib/domaine/types";
+import { ApercuTache } from "./ApercuTache";
 
 type Vue = "timeGridDay" | "timeGridWeek" | "dayGridMonth" | "listWeek";
 
@@ -49,6 +50,52 @@ function abonnerEcran(rappel: () => void) {
   const mq = window.matchMedia(REQUETE_MOBILE);
   mq.addEventListener("change", rappel);
   return () => mq.removeEventListener("change", rappel);
+}
+
+/** Aperçu au survol : seulement avec une souris (pas sur un écran tactile). */
+const REQUETE_SURVOL = "(hover: hover) and (pointer: fine)";
+
+function survolPossible() {
+  return window.matchMedia(REQUETE_SURVOL).matches;
+}
+
+function abonnerSurvol(rappel: () => void) {
+  const mq = window.matchMedia(REQUETE_SURVOL);
+  mq.addEventListener("change", rappel);
+  return () => mq.removeEventListener("change", rappel);
+}
+
+function mouvementReduit() {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+/**
+ * Déplacement refusé : la tâche revient en glissant de l'endroit où on l'avait
+ * lâchée jusqu'à sa place, puis fait « non » de la tête.
+ */
+function rebondirVersSaPlace(id: string, lachee: DOMRect) {
+  if (mouvementReduit()) return;
+  // FullCalendar redessine la tâche à sa place d'origine juste après le retour arrière.
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      const el = document.querySelector<HTMLElement>(`.calendrier .evt-id-${id}`);
+      if (!el) return;
+      const ici = el.getBoundingClientRect();
+      const dx = lachee.left - ici.left;
+      const dy = lachee.top - ici.top;
+      el.animate(
+        [
+          { transform: `translate(${dx}px, ${dy}px)`, opacity: 0.75 },
+          { transform: "translate(0, 0)", opacity: 1, offset: 0.55 },
+          { transform: "translateX(-6px)", offset: 0.68 },
+          { transform: "translateX(5px)", offset: 0.8 },
+          { transform: "translateX(-3px)", offset: 0.9 },
+          { transform: "none" },
+        ],
+        { duration: 700, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+      );
+    }),
+  );
 }
 
 /**
@@ -113,6 +160,7 @@ function versEvenement(t: Tache, modifiable: boolean): EventInput {
     contrastColor: close ? "#8a8a92" : "#ffffff",
     class: clsx(
       "evt",
+      `evt-id-${t.id}`,
       t.section && `evt-sec-${t.section.slug}`,
       `evt-${t.origine}`,
       `evt-${t.statut}`,
@@ -176,7 +224,37 @@ export function Calendrier({ sections, global = false, masqueesInitiales = [] }:
   const [filtres, setFiltres] = useState<FiltresCalendrier>({ portee: "toutes", assignee: null, masquerTerminees: false });
   const [filtresOuverts, setFiltresOuverts] = useState(false);
   const mobile = useSyncExternalStore(abonnerEcran, estMobile, () => false);
+  const survol = useSyncExternalStore(abonnerSurvol, survolPossible, () => false);
   const differer = useMiseAJourDifferee();
+
+  // Aperçu au survol, tâche qui vient d'être déplacée (éclair de confirmation).
+  const [apercu, setApercu] = useState<{ tache: Tache; ancre: DOMRect } | null>(null);
+  const [eclair, setEclair] = useState<string | null>(null);
+  const minuterieApercu = useRef(0);
+  const minuterieEclair = useRef(0);
+  // Les tâches affichées, pour retrouver celle qu'on essaie de faire glisser.
+  const tachesAffichees = useRef(new Map<string, Tache>());
+  const essai = useRef<{ x: number; y: number; id: string; signale: boolean } | null>(null);
+
+  const cacherApercu = useCallback(() => {
+    window.clearTimeout(minuterieApercu.current);
+    setApercu(null);
+  }, [setApercu]);
+
+  // L'aperçu disparaît dès que la page défile (il ne suivrait plus sa tâche).
+  useEffect(() => {
+    if (!apercu) return;
+    window.addEventListener("scroll", cacherApercu, { capture: true, passive: true });
+    return () => window.removeEventListener("scroll", cacherApercu, { capture: true });
+  }, [apercu, cacherApercu]);
+
+  useEffect(
+    () => () => {
+      window.clearTimeout(minuterieApercu.current);
+      window.clearTimeout(minuterieEclair.current);
+    },
+    [],
+  );
 
   const changerVue = (v: Vue) => {
     setVue(v);
@@ -191,6 +269,7 @@ export function Calendrier({ sections, global = false, masqueesInitiales = [] }:
     async (info: EventSourceFuncInfo) => {
       if (!cleSections) return [];
       const taches = await tachesPeriode(supabaseNavigateur(), cleSections.split(","), info.start, info.end, filtres, ctx.moi.id);
+      tachesAffichees.current = new Map(taches.map((t) => [t.id, t]));
       return taches.map((t) => versEvenement(t, peutModifierEntierement(ctx, t)));
     },
     [cleSections, filtres, ctx],
@@ -206,17 +285,26 @@ export function Calendrier({ sections, global = false, masqueesInitiales = [] }:
   }, [ctx, sectionsVues]);
   const nbFiltres = (filtres.portee === "mes" ? 1 : 0) + (filtres.assignee ? 1 : 0) + (filtres.masquerTerminees ? 1 : 0);
 
-  async function deplacer(info: { event: { id: string; start: Date | null; end: Date | null; extendedProps: Record<string, unknown> }; revert: () => void }, verbe: string) {
+  async function deplacer(
+    info: { el: HTMLElement; event: { id: string; start: Date | null; end: Date | null; extendedProps: Record<string, unknown> }; revert: () => void },
+    verbe: string,
+  ) {
     const t = info.event.extendedProps.tache as Tache;
     const debut = info.event.start?.toISOString();
     if (!debut) return info.revert();
     const fin = info.event.end ? info.event.end.toISOString() : t.fin ? new Date(new Date(debut).getTime() + (new Date(t.fin).getTime() - new Date(t.debut).getTime())).toISOString() : null;
     const r = await modifierTache(t.id, { debut, fin });
     if (!r.ok) {
+      // Refus (règles de la base, réseau…) : la tâche revient à sa place et on dit pourquoi.
+      const lachee = info.el.getBoundingClientRect();
       info.revert();
+      rebondirVersSaPlace(t.id, lachee);
       notifier(r.erreur, "erreur");
       return;
     }
+    window.clearTimeout(minuterieEclair.current);
+    setEclair(t.id);
+    minuterieEclair.current = window.setTimeout(() => setEclair(null), 1400);
     notifier(`« ${t.titre} » ${verbe} ${jourCourt(debut)} à ${versParis(debut).toFormat("HH'h'mm")}.`, "succes", {
       libelle: "Annuler",
       faire: () => void modifierTache(t.id, { debut: t.debut, fin: t.fin }),
@@ -226,10 +314,35 @@ export function Calendrier({ sections, global = false, masqueesInitiales = [] }:
   const contenu = useCallback(
     (arg: EventDisplayInfo) => {
       const t = arg.event.extendedProps.tache as Tache | undefined;
-      return <ContenuEvenement arg={arg} moiId={ctx.moi.id} categorie={t ? categoriesParId?.get(t.section_id) : undefined} />;
+      return (
+        <ContenuEvenement arg={arg} moiId={ctx.moi.id} categorie={t ? categoriesParId?.get(t.section_id) : undefined} eclair={!!t && t.id === eclair} />
+      );
     },
-    [ctx.moi.id, categoriesParId],
+    [ctx.moi.id, categoriesParId, eclair],
   );
+
+  // Essai de faire glisser une tâche qu'on n'a pas le droit de déplacer (souris) :
+  // au lieu de ne rien faire, on explique pourquoi.
+  function surPointeurBas(e: React.PointerEvent) {
+    essai.current = null;
+    if (e.pointerType !== "mouse" || e.button !== 0) return;
+    const el = (e.target as HTMLElement).closest<HTMLElement>(".evt");
+    const id = el && [...el.classList].find((c) => c.startsWith("evt-id-"))?.slice(7);
+    const t = id ? tachesAffichees.current.get(id) : undefined;
+    if (t && !peutModifierEntierement(ctx, t)) essai.current = { x: e.clientX, y: e.clientY, id: t.id, signale: false };
+  }
+
+  function surPointeurBouge(e: React.PointerEvent) {
+    const s = essai.current;
+    if (!s || s.signale || Math.hypot(e.clientX - s.x, e.clientY - s.y) < 12) return;
+    s.signale = true;
+    const t = tachesAffichees.current.get(s.id);
+    const raison = t && pourquoiNonDeplacable(ctx, t);
+    if (raison) {
+      cacherApercu();
+      notifier(raison, "info");
+    }
+  }
 
   const grille = vue.startsWith("timeGrid");
 
@@ -392,7 +505,13 @@ export function Calendrier({ sections, global = false, masqueesInitiales = [] }:
       )}
 
       {/* Calendrier */}
-      <div className={clsx("mt-4 overflow-hidden rounded-[24px] border border-white/[0.07] bg-nuit-1/80 md:mt-5", grille && "pt-1")}>
+      <div
+        className={clsx("mt-4 overflow-hidden rounded-[24px] border border-white/[0.07] bg-nuit-1/80 md:mt-5", grille && "pt-1")}
+        onPointerDownCapture={surPointeurBas}
+        onPointerMove={surPointeurBouge}
+        onPointerUp={() => (essai.current = null)}
+        onPointerCancel={() => (essai.current = null)}
+      >
         <FullCalendar
             ref={refCal}
             plugins={[dayGridPlugin, timeGridPlugin, listPlugin, interactionPlugin, formaPlugin]}
@@ -431,6 +550,7 @@ export function Calendrier({ sections, global = false, masqueesInitiales = [] }:
             listDayAltFormat={mobile ? false : { day: "numeric", month: "long", year: "numeric" }}
             loading={(l) => differer(() => setChargement(l))}
             datesSet={(info) => {
+              cacherApercu();
               const type = info.view.type as Vue;
               const t = titrePeriode(type, info.view.currentStart, info.view.currentEnd, estMobile());
               differer(() => {
@@ -440,9 +560,22 @@ export function Calendrier({ sections, global = false, masqueesInitiales = [] }:
             }}
             eventClick={(info) => {
               info.jsEvent.preventDefault();
+              cacherApercu();
               ouvrir(info.event.extendedProps.tache as Tache);
             }}
+            eventMouseEnter={(info) => {
+              const tache = info.event.extendedProps.tache as Tache | undefined;
+              if (!survol || !tache || info.view.type.startsWith("list")) return;
+              window.clearTimeout(minuterieApercu.current);
+              const el = info.el;
+              // Petit délai : pas d'aperçu qui clignote quand la souris ne fait que passer.
+              minuterieApercu.current = window.setTimeout(() => setApercu({ tache, ancre: el.getBoundingClientRect() }), 280);
+            }}
+            eventMouseLeave={cacherApercu}
+            eventDragStart={cacherApercu}
+            eventResizeStart={cacherApercu}
             select={(info) => {
+              cacherApercu();
               api()?.unselect();
               const debut = info.start.toISOString();
               const duree = info.end.getTime() - info.start.getTime();
@@ -458,6 +591,10 @@ export function Calendrier({ sections, global = false, masqueesInitiales = [] }:
             eventResize={(info) => deplacer(info, "se termine désormais le")}
           />
       </div>
+
+      {apercu && (
+        <ApercuTache tache={apercu.tache} ancre={apercu.ancre} moiId={ctx.moi.id} deplacable={peutModifierEntierement(ctx, apercu.tache)} />
+      )}
     </div>
   );
 }
@@ -466,7 +603,7 @@ export function Calendrier({ sections, global = false, masqueesInitiales = [] }:
 /* Rendu d'une tâche dans le calendrier                                */
 /* ------------------------------------------------------------------ */
 
-function ContenuEvenement({ arg, moiId, categorie }: { arg: EventDisplayInfo; moiId: string; categorie?: Categorie }) {
+function ContenuEvenement({ arg, moiId, categorie, eclair = false }: { arg: EventDisplayInfo; moiId: string; categorie?: Categorie; eclair?: boolean }) {
   const t = arg.event.extendedProps.tache as Tache | undefined;
   // Aperçu pendant une sélection de créneau : pas encore de tâche derrière.
   if (!t) {
@@ -478,6 +615,8 @@ function ContenuEvenement({ arg, moiId, categorie }: { arg: EventDisplayInfo; mo
   const urgente = t.urgente && !close;
   const manquee = estManquee(t);
   const employe = t.origine === "employe";
+  // Pendant un glisser-déposer : la copie qui suit le pointeur, et la place d'origine.
+  const etat = clsx(arg.isMirror && "evt-miroir", arg.isDragging && !arg.isMirror && "evt-glisse", eclair && "evt-eclair");
 
   if (liste) {
     return (
@@ -507,7 +646,7 @@ function ContenuEvenement({ arg, moiId, categorie }: { arg: EventDisplayInfo; mo
 
   if (mois) {
     return (
-      <span className={clsx("evt-mois flex min-w-0 items-center gap-1.5 px-1.5", close && "line-through opacity-70")}>
+      <span className={clsx("evt-mois flex min-w-0 items-center gap-1.5 px-1.5", close && "line-through opacity-70", etat)}>
         {urgente && <span className="evt-badge-urgent evt-badge-mini">Urgent</span>}
         {employe && <IconeEmploye />}
         <span className="evt-heure shrink-0 tabular-nums opacity-80">{arg.timeText}</span>
@@ -518,12 +657,12 @@ function ContenuEvenement({ arg, moiId, categorie }: { arg: EventDisplayInfo; mo
 
   // Vues Jour / Semaine
   return (
-    <span className={clsx("evt-bloc flex h-full min-w-0 flex-col overflow-hidden px-2 py-1", arg.isShort && "flex-row items-center gap-1.5")}>
+    <span className={clsx("evt-bloc flex h-full min-w-0 flex-col overflow-hidden px-2 py-1", arg.isShort && "flex-row items-center gap-1.5", etat)}>
       <span className="flex min-w-0 items-center gap-1.5">
         {urgente && <span className="evt-badge-urgent">Urgent</span>}
         {manquee && !urgente && <span className="evt-badge-manquee">Manquée</span>}
         {employe && <IconeEmploye />}
-        <span className="shrink-0 text-[0.7rem] tabular-nums opacity-80">{arg.timeText}</span>
+        <span className="evt-heure shrink-0 text-[0.7rem] tabular-nums opacity-80">{arg.timeText}</span>
       </span>
       <span className={clsx("min-w-0 font-medium leading-tight", arg.isShort ? "truncate" : "line-clamp-3", close && "line-through")}>{t.titre}</span>
       {!arg.isShort && (categorie || t.client || t.vehicule) && (

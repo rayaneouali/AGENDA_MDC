@@ -6,6 +6,7 @@ import {
   peutCreerDans,
   peutModifierEntierement,
   peutSupprimer,
+  pourquoiNonDeplacable,
   sectionParDefaut,
   sectionsCreables,
   sectionsEncadrees,
@@ -81,6 +82,23 @@ describe("employée du Bureau", () => {
     const t = { section_id: OP.id, cree_par: MOI, assignee_id: MOI };
     expect(peutModifierEntierement(ctx, t)).toBe(false);
     expect(peutChangerStatut(ctx, t)).toBe(false);
+  });
+});
+
+describe("glisser-déposer refusé : le message explique pourquoi", () => {
+  const ctx = contexte({ [BU.id]: "employe" });
+
+  it("tâche confiée par quelqu'un d'autre : on peut changer le statut, pas l'horaire", () => {
+    const t = { section_id: BU.id, cree_par: SOPHIE, assignee_id: MOI, createur: { nom: "Sophie Martin", email: "sophie@rayonnage.test" } };
+    expect(pourquoiNonDeplacable(ctx, t)).toBe("Cette tâche vous a été confiée par Sophie Martin : vous pouvez changer son statut, mais pas son horaire.");
+  });
+
+  it("aucun message quand le déplacement est permis", () => {
+    expect(pourquoiNonDeplacable(ctx, { section_id: BU.id, cree_par: MOI, assignee_id: MOI })).toBeNull();
+  });
+
+  it("message générique dans les autres cas", () => {
+    expect(pourquoiNonDeplacable(ctx, { section_id: OP.id, cree_par: SOPHIE, assignee_id: LUCAS })).toBe("Vous ne pouvez pas changer l'horaire de cette tâche.");
   });
 });
 
