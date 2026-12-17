@@ -8,7 +8,7 @@ create extension if not exists pgtap with schema extensions;
 
 -- On part d'une base propre (le seed est ignoré le temps du test).
 delete from public.taches;
-delete from public.acces_onglets;
+delete from public.acces_sections;
 update public.profils set est_admin = false;
 
 -- Outils : se connecter en tant que quelqu'un / en tant que visiteur anonyme.
@@ -35,8 +35,8 @@ begin
 end;
 $$;
 
-create function tests.onglet(p_slug text) returns uuid
-language sql stable security definer as $$ select id from public.onglets where slug = p_slug $$;
+create function tests.section(p_slug text) returns uuid
+language sql stable security definer as $$ select id from public.sections where slug = p_slug $$;
 
 create function tests.tache(p_titre text) returns uuid
 language sql stable security definer as $$ select id from public.taches where titre = p_titre $$;
@@ -50,45 +50,48 @@ insert into auth.users (instance_id, id, aud, role, email, encrypted_password, e
 select '00000000-0000-0000-0000-000000000000', gen_random_uuid(), 'authenticated', 'authenticated',
        e.email, '', now(), '{"provider":"email"}', jsonb_build_object('nom', e.nom), now(), now()
 from (values
-  ('admin@rls.test',         'Admin Test'),
-  ('resp.transport@rls.test','Responsable Transport (les 2 sous-onglets)'),
-  ('resp.lourd@rls.test',    'Responsable Poids lourd seulement'),
-  ('emp.t1@rls.test',        'Employé Poids lourd 1'),
-  ('emp.t2@rls.test',        'Employé Poids lourd 2'),
-  ('emp.leger@rls.test',     'Employé Poids léger'),
-  ('emp.r@rls.test',         'Employé Rack'),
-  ('inactif@rls.test',       'Compte désactivé'),
-  ('sans.acces@rls.test',    'Sans accès')
+  ('admin@rls.test',       'Admin Test'),
+  ('resp.op@rls.test',     'Responsable Opérationnel'),
+  ('resp.bureau@rls.test', 'Responsable Bureau'),
+  ('emp.op1@rls.test',     'Employé Opérationnel 1'),
+  ('emp.op2@rls.test',     'Employé Opérationnel 2'),
+  ('emp.bureau@rls.test',  'Employée Bureau'),
+  ('emp.projets@rls.test', 'Employé Projets parallèles'),
+  ('emp.multi@rls.test',   'Employé Bureau + Projets parallèles'),
+  ('inactif@rls.test',     'Compte désactivé'),
+  ('sans.acces@rls.test',  'Sans accès')
 ) as e(email, nom);
 
 update public.profils set est_admin = true where email = 'admin@rls.test';
 update public.profils set actif = false where email = 'inactif@rls.test';
 
--- Onglets de la V1 : Rack, Transport (Poids lourd, Poids léger), TP.
--- Les accès et les tâches sont toujours sur un onglet « final », jamais sur Transport.
-insert into public.acces_onglets (profil_id, onglet_id, role) values
-  (tests.id('resp.transport@rls.test'), tests.onglet('poids-lourd'), 'responsable'),
-  (tests.id('resp.transport@rls.test'), tests.onglet('poids-leger'), 'responsable'),
-  (tests.id('resp.lourd@rls.test'),     tests.onglet('poids-lourd'), 'responsable'),
-  (tests.id('emp.t1@rls.test'),         tests.onglet('poids-lourd'), 'employe'),
-  (tests.id('emp.t2@rls.test'),         tests.onglet('poids-lourd'), 'employe'),
-  (tests.id('emp.leger@rls.test'),      tests.onglet('poids-leger'), 'employe'),
-  (tests.id('emp.r@rls.test'),          tests.onglet('rack'),        'employe'),
-  (tests.id('inactif@rls.test'),        tests.onglet('poids-lourd'), 'employe');
+-- Les 3 sections : Opérationnel, Bureau, Projets parallèles.
+insert into public.acces_sections (profil_id, section_id, role) values
+  (tests.id('resp.op@rls.test'),     tests.section('operationnel'),       'responsable'),
+  (tests.id('resp.bureau@rls.test'), tests.section('bureau'),             'responsable'),
+  (tests.id('emp.op1@rls.test'),     tests.section('operationnel'),       'employe'),
+  (tests.id('emp.op2@rls.test'),     tests.section('operationnel'),       'employe'),
+  (tests.id('emp.bureau@rls.test'),  tests.section('bureau'),             'employe'),
+  (tests.id('emp.projets@rls.test'), tests.section('projets-paralleles'), 'employe'),
+  (tests.id('emp.multi@rls.test'),   tests.section('bureau'),             'employe'),
+  (tests.id('emp.multi@rls.test'),   tests.section('projets-paralleles'), 'employe'),
+  (tests.id('inactif@rls.test'),     tests.section('operationnel'),       'employe');
 
 -- Tâches de test (créées « en coulisses », le créateur est donné explicitement).
-insert into public.taches (onglet_id, titre, debut, assignee_id, cree_par) values
-  (tests.onglet('poids-lourd'), 'T1 assignée à emp.t1',     now() + interval '1 day', tests.id('emp.t1@rls.test'),    tests.id('resp.transport@rls.test')),
-  (tests.onglet('poids-lourd'), 'T2 assignée à emp.t2',     now() + interval '1 day', tests.id('emp.t2@rls.test'),    tests.id('resp.transport@rls.test')),
-  (tests.onglet('poids-lourd'), 'T3 créée par emp.t1',      now() + interval '2 day', tests.id('emp.t1@rls.test'),    tests.id('emp.t1@rls.test')),
-  (tests.onglet('poids-lourd'), 'T4 sans assigné',          now() + interval '3 day', null,                           tests.id('resp.transport@rls.test')),
-  (tests.onglet('poids-lourd'), 'T5 assignée au désactivé', now() + interval '3 day', null,                           tests.id('resp.transport@rls.test')),
-  (tests.onglet('poids-leger'), 'L1 assignée à emp.leger',  now() + interval '1 day', tests.id('emp.leger@rls.test'), tests.id('resp.transport@rls.test')),
-  (tests.onglet('rack'),        'R1 assignée à emp.r',      now() + interval '1 day', tests.id('emp.r@rls.test'),     tests.id('admin@rls.test')),
-  (tests.onglet('rack'),        'R2 créée par emp.r',       now() + interval '2 day', tests.id('emp.r@rls.test'),     tests.id('emp.r@rls.test')),
-  (tests.onglet('tp'),          'P1 créée par l''admin',    now() + interval '1 day', null,                           tests.id('admin@rls.test'));
+insert into public.taches (section_id, titre, debut, assignee_id, cree_par) values
+  (tests.section('operationnel'),       'O1 assignée à emp.op1',    now() + interval '1 day', tests.id('emp.op1@rls.test'),     tests.id('resp.op@rls.test')),
+  (tests.section('operationnel'),       'O2 assignée à emp.op2',    now() + interval '1 day', tests.id('emp.op2@rls.test'),     tests.id('resp.op@rls.test')),
+  (tests.section('operationnel'),       'O3 créée par emp.op1',     now() + interval '2 day', tests.id('emp.op1@rls.test'),     tests.id('emp.op1@rls.test')),
+  (tests.section('operationnel'),       'O4 sans assigné',          now() + interval '3 day', null,                             tests.id('resp.op@rls.test')),
+  (tests.section('operationnel'),       'O5 assignée au désactivé', now() + interval '3 day', null,                             tests.id('resp.op@rls.test')),
+  (tests.section('bureau'),             'B1 assignée à emp.bureau', now() + interval '1 day', tests.id('emp.bureau@rls.test'),  tests.id('resp.bureau@rls.test')),
+  (tests.section('bureau'),             'B2 assignée à emp.multi',  now() + interval '2 day', tests.id('emp.multi@rls.test'),   tests.id('admin@rls.test')),
+  (tests.section('bureau'),             'B3 créée par emp.bureau',  now() + interval '2 day', null,                             tests.id('emp.bureau@rls.test')),
+  (tests.section('projets-paralleles'), 'P1 assignée à emp.projets', now() + interval '1 day', tests.id('emp.projets@rls.test'), tests.id('admin@rls.test')),
+  (tests.section('projets-paralleles'), 'P2 créée par emp.multi',   now() + interval '2 day', tests.id('emp.multi@rls.test'),   tests.id('emp.multi@rls.test')),
+  (tests.section('projets-paralleles'), 'P3 sans assigné',          now() + interval '4 day', null,                             tests.id('admin@rls.test'));
 
--- T5 est assignée au compte désactivé « en coulisses » (cas d'un compte désactivé après coup).
+-- O5 est assignée au compte désactivé « en coulisses » (cas d'un compte désactivé après coup).
 update public.profils set actif = true where email = 'inactif@rls.test';
-update public.taches set assignee_id = tests.id('inactif@rls.test') where titre = 'T5 assignée au désactivé';
+update public.taches set assignee_id = tests.id('inactif@rls.test') where titre = 'O5 assignée au désactivé';
 update public.profils set actif = false where email = 'inactif@rls.test';

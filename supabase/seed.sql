@@ -2,16 +2,18 @@
 -- DONNÉES DE TEST (développement local uniquement)
 -- =============================================================================
 -- Chargé automatiquement par « supabase db reset ».
--- Mot de passe de tous les comptes : Agenda2026!
+-- Mot de passe de tous les comptes : Rayonnage2026!
 --
---   patron@agenda.test   Admin (tous les onglets)
---   sophie@agenda.test   Responsable Transport (Poids lourd + Poids léger)
---   lucas@agenda.test    Employé Transport · Poids lourd
---   nadia@agenda.test    Employée Transport · Poids léger
---   thomas@agenda.test   Employé Rack
+--   patron@rayonnage.test   Admin (toutes les sections)
+--   sophie@rayonnage.test   Responsable Opérationnel
+--   lucas@rayonnage.test    Employé Opérationnel
+--   nadia@rayonnage.test    Employée Bureau
+--   thomas@rayonnage.test   Employé Projets parallèles
+--   karim@rayonnage.test    Employé Bureau + Projets parallèles (calendrier Global à 2 sections)
 --
--- Onglets : Rack, Transport (sous-onglets Poids lourd et Poids léger), TP.
--- TP n'a encore personne : seul l'admin y voit ses tâches.
+-- Sections : Opérationnel, Bureau, Projets parallèles.
+-- Dans chaque section : des tâches urgentes, manquées, créées par un employé,
+-- et d'autres avec seulement le titre et l'heure.
 --
 -- Les dates des tâches sont calculées par rapport à AUJOURD'HUI (heure de
 -- Paris) : il y a donc toujours des tâches manquées, du jour et à venir.
@@ -37,16 +39,17 @@ insert into auth.users (
 )
 select
   '00000000-0000-0000-0000-000000000000', u.id, 'authenticated', 'authenticated', u.email,
-  extensions.crypt('Agenda2026!', extensions.gen_salt('bf')), now(),
+  extensions.crypt('Rayonnage2026!', extensions.gen_salt('bf')), now(),
   '{"provider":"email","providers":["email"]}'::jsonb,
   jsonb_build_object('nom', u.nom), now(), now(),
   '', '', '', ''
 from (values
-  ('a0000000-0000-4000-8000-000000000001'::uuid, 'patron@agenda.test', 'Rayane Moreau'),
-  ('a0000000-0000-4000-8000-000000000002'::uuid, 'sophie@agenda.test', 'Sophie Martin'),
-  ('a0000000-0000-4000-8000-000000000003'::uuid, 'lucas@agenda.test',  'Lucas Bernard'),
-  ('a0000000-0000-4000-8000-000000000004'::uuid, 'nadia@agenda.test',  'Nadia Haddad'),
-  ('a0000000-0000-4000-8000-000000000005'::uuid, 'thomas@agenda.test', 'Thomas Petit')
+  ('b0000000-0000-4000-8000-000000000001'::uuid, 'patron@rayonnage.test', 'Rayane Moreau'),
+  ('b0000000-0000-4000-8000-000000000002'::uuid, 'sophie@rayonnage.test', 'Sophie Martin'),
+  ('b0000000-0000-4000-8000-000000000003'::uuid, 'lucas@rayonnage.test',  'Lucas Bernard'),
+  ('b0000000-0000-4000-8000-000000000004'::uuid, 'nadia@rayonnage.test',  'Nadia Haddad'),
+  ('b0000000-0000-4000-8000-000000000005'::uuid, 'thomas@rayonnage.test', 'Thomas Petit'),
+  ('b0000000-0000-4000-8000-000000000006'::uuid, 'karim@rayonnage.test',  'Karim Benali')
 ) as u(id, email, nom);
 
 insert into auth.identities (provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
@@ -54,121 +57,131 @@ select u.id::text, u.id,
        jsonb_build_object('sub', u.id::text, 'email', u.email, 'email_verified', true),
        'email', now(), now(), now()
 from auth.users u
-where u.email like '%@agenda.test';
+where u.email like '%@rayonnage.test';
 
 -- -----------------------------------------------------------------------------
--- Rôles
+-- Rôles (un rôle par personne et par section)
 -- -----------------------------------------------------------------------------
-update public.profils set est_admin = true where email = 'patron@agenda.test';
+update public.profils set est_admin = true where email = 'patron@rayonnage.test';
 
-insert into public.acces_onglets (profil_id, onglet_id, role)
-select p.id, o.id, r.role::public.role_onglet
+insert into public.acces_sections (profil_id, section_id, role)
+select p.id, s.id, r.role::public.role_section
 from (values
-  ('sophie@agenda.test', 'poids-lourd', 'responsable'),
-  ('sophie@agenda.test', 'poids-leger', 'responsable'),
-  ('lucas@agenda.test',  'poids-lourd', 'employe'),
-  ('nadia@agenda.test',  'poids-leger', 'employe'),
-  ('thomas@agenda.test', 'rack',        'employe')
-) as r(email, onglet, role)
+  ('sophie@rayonnage.test', 'operationnel',       'responsable'),
+  ('lucas@rayonnage.test',  'operationnel',       'employe'),
+  ('nadia@rayonnage.test',  'bureau',             'employe'),
+  ('thomas@rayonnage.test', 'projets-paralleles', 'employe'),
+  ('karim@rayonnage.test',  'bureau',             'employe'),
+  ('karim@rayonnage.test',  'projets-paralleles', 'employe')
+) as r(email, section, role)
 join public.profils p on p.email = r.email
-join public.onglets o on o.slug = r.onglet;
+join public.sections s on s.slug = r.section;
 
 -- -----------------------------------------------------------------------------
--- Tâches (l'origine / la couleur est calculée par la base selon le créateur)
+-- Tâches (l'origine — encadrement ou employé — est calculée par la base
+-- selon le créateur)
 -- -----------------------------------------------------------------------------
 insert into public.taches
-  (onglet_id, titre, debut, fin, vehicule, client, adresse, statut, urgente, assignee_id, cree_par)
+  (section_id, titre, debut, fin, vehicule, client, adresse, statut, urgente, assignee_id, cree_par)
 select
-  (select id from public.onglets where slug = t.onglet),
+  (select id from public.sections where slug = t.section),
   t.titre, t.debut, t.fin, t.vehicule, t.client, t.adresse,
   t.statut::public.statut_tache, t.urgente,
   (select id from public.profils where email = t.assignee),
   (select id from public.profils where email = t.createur)
 from (values
-  -- TRANSPORT : Poids lourd (Lucas) et Poids léger (Nadia) ---------------------
-  ('poids-lourd', 'Livraison palettes entrepôt Bonneuil', pg_temp.a(0, '08:00'), pg_temp.a(0, '10:30'),
-   'Camion 19 t — FG-482-KL', 'Leroy Merlin Bonneuil', 'Rue de l''Échat, 94380 Bonneuil-sur-Marne',
-   'a_faire', true, 'lucas@agenda.test', 'sophie@agenda.test'),
+  -- OPÉRATIONNEL : chantiers, montages, maintenance (Sophie, Lucas) ------------
+  ('operationnel', 'Montage racks allée C', pg_temp.a(0, '08:00'), pg_temp.a(0, '12:00'),
+   'Camion grue — FG-482-KL', 'Leroy Merlin Bonneuil', 'Rue de l''Échat, 94380 Bonneuil-sur-Marne',
+   'a_faire', true, 'lucas@rayonnage.test', 'sophie@rayonnage.test'),
 
-  ('poids-leger', 'Enlèvement retour client', pg_temp.a(-1, '14:00'), null,
-   'Fourgon 20 m³', 'Mobilier Durand', '12 avenue Jean Jaurès, 94200 Ivry-sur-Seine',
-   'a_faire', false, 'nadia@agenda.test', 'sophie@agenda.test'),
+  ('operationnel', 'Inspection annuelle des rayonnages', pg_temp.a(-1, '14:00'), pg_temp.a(-1, '17:00'),
+   null, 'Carrefour Logistique Vitry', '45 quai Jules Guesde, 94400 Vitry-sur-Seine',
+   'a_faire', false, 'lucas@rayonnage.test', 'sophie@rayonnage.test'),
 
-  ('poids-lourd', 'Contrôle technique du porteur', pg_temp.a(-3, '09:00'), pg_temp.a(-3, '10:00'),
-   'Porteur 12 t — GH-114-PA', null, 'Autosur Créteil',
-   'a_faire', false, 'lucas@agenda.test', 'patron@agenda.test'),
+  ('operationnel', 'Remplacement d''une lisse endommagée', pg_temp.a(1, '09:30'), null,
+   'Utilitaire atelier', 'Brico Dépôt Vitry', null,
+   'a_faire', true, 'lucas@rayonnage.test', 'lucas@rayonnage.test'),
 
-  ('poids-lourd', 'Chargement quai 3', pg_temp.a(0, '06:30'), pg_temp.a(0, '07:30'),
-   'Camion 19 t — FG-482-KL', null, null,
-   'en_cours', false, 'lucas@agenda.test', 'sophie@agenda.test'),
+  ('operationnel', 'Livraison échelles et lisses', pg_temp.a(2, '07:30'), pg_temp.a(2, '09:00'),
+   'Porteur 12 t — GH-114-PA', 'Fournisseur Mecalux', null,
+   'a_faire', false, null, 'sophie@rayonnage.test'),
 
-  ('poids-lourd', 'Plein et lavage du camion', pg_temp.a(0, '17:30'), null,
-   'Camion 19 t — FG-482-KL', null, 'Station Total, Valenton',
-   'a_faire', false, 'lucas@agenda.test', 'lucas@agenda.test'),
-
-  ('poids-leger', 'Tournée Rungis', pg_temp.a(1, '05:30'), pg_temp.a(1, '12:00'),
-   'Fourgon frigorifique 12 m³', 'Halles de Rungis', '1 rue de la Tour, 94150 Rungis',
-   'a_faire', false, 'nadia@agenda.test', 'sophie@agenda.test'),
-
-  ('poids-lourd', 'Livraison urgente pièces détachées', pg_temp.a(1, '10:00'), null,
-   'Porteur 12 t — GH-114-PA', 'Garage Duval', '8 rue des Artisans, 94000 Créteil',
-   'a_faire', true, 'lucas@agenda.test', 'patron@agenda.test'),
-
-  ('poids-leger', 'Récupérer les bons signés chez le client', pg_temp.a(1, '15:00'), null,
-   null, 'Mobilier Durand', null,
-   'a_faire', false, 'nadia@agenda.test', 'nadia@agenda.test'),
-
-  ('poids-lourd', 'Rendez-vous assurance flotte', pg_temp.a(2, '11:00'), null,
-   null, null, null,
-   'a_faire', false, null, 'sophie@agenda.test'),
-
-  ('poids-leger', 'Déménagement bureaux Créteil', pg_temp.a(3, '08:00'), pg_temp.a(3, '18:00'),
-   '2 fourgons 20 m³', 'Cabinet Morel', '3 place Salvador Allende, 94000 Créteil',
-   'a_faire', false, 'nadia@agenda.test', 'sophie@agenda.test'),
-
-  ('poids-lourd', 'Livraison longue distance Lyon', pg_temp.a(5, '06:00'), pg_temp.a(6, '14:00'),
-   'Semi-remorque — KL-902-ZT', 'Rayonnages du Rhône', 'ZI Mi-Plaine, 69800 Saint-Priest',
-   'a_faire', false, 'lucas@agenda.test', 'patron@agenda.test'),
-
-  ('poids-lourd', 'Livraison magasin Thiais', pg_temp.a(-1, '09:00'), pg_temp.a(-1, '11:00'),
-   'Camion 19 t — FG-482-KL', 'Belle Épine', 'Centre commercial Belle Épine, 94320 Thiais',
-   'terminee', false, 'lucas@agenda.test', 'sophie@agenda.test'),
-
-  ('poids-leger', 'Navette aéroport annulée', pg_temp.a(-2, '07:00'), null,
-   'Fourgon 12 m³', 'Orly Fret', null,
-   'annulee', false, 'nadia@agenda.test', 'sophie@agenda.test'),
-
-  -- RACK ----------------------------------------------------------------------
-  ('rack', 'Installation rayonnage entrepôt', pg_temp.a(0, '09:00'), pg_temp.a(0, '16:00'),
-   'Utilitaire atelier', 'Brico Dépôt Vitry', '45 quai Jules Guesde, 94400 Vitry-sur-Seine',
-   'en_cours', true, 'thomas@agenda.test', 'patron@agenda.test'),
-
-  ('rack', 'Démontage des racks', pg_temp.a(-1, '08:00'), pg_temp.a(-1, '12:00'),
+  ('operationnel', 'Démontage ancien rayonnage', pg_temp.a(-2, '08:00'), pg_temp.a(-2, '12:00'),
    null, 'Imprimerie Lenoir', '27 rue de Paris, 94800 Villejuif',
-   'a_faire', false, 'thomas@agenda.test', 'patron@agenda.test'),
+   'terminee', false, 'lucas@rayonnage.test', 'sophie@rayonnage.test'),
 
-  ('rack', 'Prise de cotes magasin', pg_temp.a(2, '10:00'), null,
-   null, 'Pharmacie du Marché', null,
-   'a_faire', true, 'thomas@agenda.test', 'thomas@agenda.test'),
-
-  ('rack', 'Devis rayonnage cave', pg_temp.a(4, '14:00'), null,
+  ('operationnel', 'Pose des protections d''échelles', pg_temp.a(3, '13:30'), null,
    null, null, null,
-   'a_faire', false, null, 'patron@agenda.test'),
+   'a_faire', false, 'lucas@rayonnage.test', 'lucas@rayonnage.test'),
 
-  ('rack', 'Commande de lisses et échelles', pg_temp.a(9, '09:30'), null,
+  ('operationnel', 'Réglage des hauteurs de niveaux', pg_temp.a(5, '10:00'), pg_temp.a(5, '12:00'),
+   null, 'Pharmacie du Marché', '3 place du Marché, 94300 Vincennes',
+   'a_faire', false, 'lucas@rayonnage.test', 'patron@rayonnage.test'),
+
+  ('operationnel', 'Contrôle de charge maximale', pg_temp.a(0, '14:00'), pg_temp.a(0, '16:00'),
+   null, 'Garage Duval', '8 rue des Artisans, 94000 Créteil',
+   'en_cours', false, 'lucas@rayonnage.test', 'sophie@rayonnage.test'),
+
+  ('operationnel', 'Visite technique avant pose', pg_temp.a(1, '08:00'), null,
+   null, 'Boulangerie Ange', null,
+   'a_faire', false, 'sophie@rayonnage.test', 'sophie@rayonnage.test'),
+
+  -- BUREAU : devis, commandes, administratif (Nadia, Karim) --------------------
+  ('bureau', 'Devis rayonnage cave', pg_temp.a(0, '10:00'), null,
+   null, 'Pharmacie du Marché', null,
+   'a_faire', false, 'nadia@rayonnage.test', 'patron@rayonnage.test'),
+
+  ('bureau', 'Relance facture impayée', pg_temp.a(-1, '09:00'), null,
+   null, 'Imprimerie Lenoir', null,
+   'a_faire', true, 'nadia@rayonnage.test', 'patron@rayonnage.test'),
+
+  ('bureau', 'Commande fournisseur : 40 échelles', pg_temp.a(1, '11:00'), null,
    null, 'Fournisseur Mecalux', null,
-   'a_faire', false, 'thomas@agenda.test', 'patron@agenda.test'),
+   'a_faire', false, 'nadia@rayonnage.test', 'nadia@rayonnage.test'),
 
-  -- TP (travaux publics) : pas encore d'équipe, tâches de l'admin -------------
-  ('tp', 'Visite de chantier VRD', pg_temp.a(0, '13:30'), pg_temp.a(0, '15:00'),
-   null, 'Mairie de Choisy-le-Roi', 'Avenue de Villeneuve-Saint-Georges, 94600 Choisy-le-Roi',
-   'a_faire', false, null, 'patron@agenda.test'),
+  ('bureau', 'Planning des poses de janvier', pg_temp.a(4, '15:00'), null,
+   null, null, null,
+   'a_faire', false, null, 'nadia@rayonnage.test'),
 
-  ('tp', 'Location mini-pelle', pg_temp.a(2, '07:30'), pg_temp.a(4, '17:00'),
-   'Mini-pelle 2,5 t', 'Kiloutou Créteil', null,
-   'a_faire', false, null, 'patron@agenda.test'),
+  ('bureau', 'Appel client : extension mezzanine', pg_temp.a(2, '14:00'), pg_temp.a(2, '14:30'),
+   null, 'Boulangerie Ange', null,
+   'a_faire', false, 'karim@rayonnage.test', 'patron@rayonnage.test'),
 
-  ('tp', 'Réponse appel d''offres voirie', pg_temp.a(-1, '18:00'), null,
+  ('bureau', 'Préparation du dossier assurance', pg_temp.a(-3, '10:00'), null,
+   null, null, null,
+   'annulee', false, null, 'patron@rayonnage.test'),
+
+  ('bureau', 'Saisie des bons de livraison', pg_temp.a(0, '17:00'), null,
+   null, null, null,
+   'en_cours', false, 'karim@rayonnage.test', 'karim@rayonnage.test'),
+
+  ('bureau', 'Réponse appel d''offres entrepôt', pg_temp.a(-2, '18:00'), null,
    null, 'Conseil départemental 94', null,
-   'a_faire', true, null, 'patron@agenda.test')
-) as t(onglet, titre, debut, fin, vehicule, client, adresse, statut, urgente, assignee, createur);
+   'a_faire', true, null, 'patron@rayonnage.test'),
+
+  -- PROJETS PARALLÈLES : showroom, site, formation (Thomas, Karim) ------------
+  ('projets-paralleles', 'Étude du showroom rayonnage', pg_temp.a(1, '09:00'), pg_temp.a(1, '12:00'),
+   null, null, 'ZI Mi-Plaine, 69800 Saint-Priest',
+   'a_faire', true, 'thomas@rayonnage.test', 'patron@rayonnage.test'),
+
+  ('projets-paralleles', 'Shooting photos des réalisations', pg_temp.a(6, '10:00'), null,
+   null, null, null,
+   'a_faire', false, 'thomas@rayonnage.test', 'thomas@rayonnage.test'),
+
+  ('projets-paralleles', 'Prototype de rayonnage mobile', pg_temp.a(-1, '14:00'), pg_temp.a(-1, '18:00'),
+   null, null, null,
+   'a_faire', false, 'thomas@rayonnage.test', 'patron@rayonnage.test'),
+
+  ('projets-paralleles', 'Formation cariste (CACES)', pg_temp.a(8, '08:30'), pg_temp.a(8, '17:00'),
+   null, 'Centre de formation AFTRAL', '2 rue de Rungis, 94150 Rungis',
+   'a_faire', false, 'karim@rayonnage.test', 'patron@rayonnage.test'),
+
+  ('projets-paralleles', 'Site web : page des réalisations', pg_temp.a(3, '16:00'), null,
+   null, null, null,
+   'a_faire', true, 'karim@rayonnage.test', 'karim@rayonnage.test'),
+
+  ('projets-paralleles', 'Salon SITL : préparation du stand', pg_temp.a(10, '09:00'), null,
+   null, 'Paris Expo', null,
+   'a_faire', false, null, 'patron@rayonnage.test')
+) as t(section, titre, debut, fin, vehicule, client, adresse, statut, urgente, assignee, createur);

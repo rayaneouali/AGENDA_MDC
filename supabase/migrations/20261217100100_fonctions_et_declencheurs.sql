@@ -41,43 +41,43 @@ as $$
   select coalesce((select p.actif from public.profils p where p.id = (select auth.uid())), false);
 $$;
 
--- Les onglets auxquels la personne connectée a accès (quel que soit le rôle).
-create or replace function prive.mes_onglets()
+-- Les sections auxquelles la personne connectée a accès (quel que soit le rôle).
+create or replace function prive.mes_sections()
 returns setof uuid
 language sql stable security definer set search_path = ''
 as $$
-  select a.onglet_id
-  from public.acces_onglets a
+  select a.section_id
+  from public.acces_sections a
   join public.profils p on p.id = a.profil_id
   where a.profil_id = (select auth.uid()) and p.actif;
 $$;
 
--- Les onglets dont la personne connectée est responsable.
-create or replace function prive.onglets_responsable()
+-- Les sections dont la personne connectée est responsable.
+create or replace function prive.sections_responsable()
 returns setof uuid
 language sql stable security definer set search_path = ''
 as $$
-  select a.onglet_id
-  from public.acces_onglets a
+  select a.section_id
+  from public.acces_sections a
   join public.profils p on p.id = a.profil_id
   where a.profil_id = (select auth.uid()) and p.actif and a.role = 'responsable';
 $$;
 
--- Les personnes qui partagent au moins un onglet avec la personne connectée.
+-- Les personnes qui partagent au moins une section avec la personne connectée.
 create or replace function prive.collegues()
 returns setof uuid
 language sql stable security definer set search_path = ''
 as $$
   select distinct autre.profil_id
-  from public.acces_onglets moi_acces
+  from public.acces_sections moi_acces
   join public.profils moi on moi.id = moi_acces.profil_id
-  join public.acces_onglets autre on autre.onglet_id = moi_acces.onglet_id
+  join public.acces_sections autre on autre.section_id = moi_acces.section_id
   where moi_acces.profil_id = (select auth.uid()) and moi.actif;
 $$;
 
--- Vrai si la personne fait partie de « l'encadrement » de l'onglet :
--- admin, ou responsable de cet onglet.
-create or replace function prive.est_encadrement(p_profil uuid, p_onglet uuid)
+-- Vrai si la personne fait partie de « l'encadrement » de la section :
+-- admin, ou responsable de cette section.
+create or replace function prive.est_encadrement(p_profil uuid, p_section uuid)
 returns boolean
 language sql stable security definer set search_path = ''
 as $$
@@ -87,16 +87,16 @@ as $$
       and (
         p.est_admin
         or exists (
-          select 1 from public.acces_onglets a
-          where a.profil_id = p_profil and a.onglet_id = p_onglet and a.role = 'responsable'
+          select 1 from public.acces_sections a
+          where a.profil_id = p_profil and a.section_id = p_section and a.role = 'responsable'
         )
       )
   );
 $$;
 
--- Vrai si la personne peut recevoir une tâche de cet onglet :
--- compte actif, et admin ou membre de l'onglet.
-create or replace function prive.peut_etre_assigne(p_profil uuid, p_onglet uuid)
+-- Vrai si la personne peut recevoir une tâche de cette section :
+-- compte actif, et admin ou membre de la section.
+create or replace function prive.peut_etre_assigne(p_profil uuid, p_section uuid)
 returns boolean
 language sql stable security definer set search_path = ''
 as $$
@@ -107,8 +107,8 @@ as $$
       and (
         p.est_admin
         or exists (
-          select 1 from public.acces_onglets a
-          where a.profil_id = p_profil and a.onglet_id = p_onglet
+          select 1 from public.acces_sections a
+          where a.profil_id = p_profil and a.section_id = p_section
         )
       )
   );
@@ -170,8 +170,8 @@ $$;
 -- -----------------------------------------------------------------------------
 -- Déclencheur : AVANT la création d'une tâche.
 --   1. « Créée par » = la personne connectée (impossible de mentir).
---   2. L'origine (couleur) est calculée selon son rôle dans l'onglet.
---   3. La personne assignée doit avoir accès à l'onglet.
+--   2. L'origine (encadrement ou employé) est calculée selon son rôle dans la section.
+--   3. La personne assignée doit avoir accès à la section.
 -- -----------------------------------------------------------------------------
 create or replace function prive.taches_avant_creation()
 returns trigger
@@ -191,7 +191,7 @@ begin
   end if;
 
   new.origine := case
-    when prive.est_encadrement(new.cree_par, new.onglet_id) then 'encadrement'::public.origine_tache
+    when prive.est_encadrement(new.cree_par, new.section_id) then 'encadrement'::public.origine_tache
     else 'employe'::public.origine_tache
   end;
 
@@ -202,8 +202,8 @@ begin
   new.cree_le := now();
   new.modifie_le := now();
 
-  if new.assignee_id is not null and not prive.peut_etre_assigne(new.assignee_id, new.onglet_id) then
-    raise exception 'La personne assignée n''a pas accès à cet onglet.' using errcode = '23514';
+  if new.assignee_id is not null and not prive.peut_etre_assigne(new.assignee_id, new.section_id) then
+    raise exception 'La personne assignée n''a pas accès à cette section.' using errcode = '23514';
   end if;
 
   return new;
@@ -218,10 +218,10 @@ create trigger taches_avant_creation
 -- -----------------------------------------------------------------------------
 -- Déclencheur : AVANT la modification d'une tâche.
 --   1. « Créée par », origine et date de création ne changent jamais.
---   2. Déplacer une tâche vers un autre onglet : admin, ou responsable des deux.
+--   2. Déplacer une tâche vers une autre section : admin, ou responsable des deux.
 --   3. Un employé, sur une tâche qu'un autre lui a assignée, ne peut changer
 --      QUE le statut.
---   4. La personne assignée doit avoir accès à l'onglet.
+--   4. La personne assignée doit avoir accès à la section.
 -- (Les règles RLS décident en plus QUELLES tâches chacun peut modifier.)
 -- -----------------------------------------------------------------------------
 create or replace function prive.taches_avant_modification()
@@ -239,31 +239,31 @@ begin
   end if;
 
   if v_uid is not null and not prive.est_admin() then
-    if new.onglet_id is distinct from old.onglet_id
+    if new.section_id is distinct from old.section_id
        and not (
-         old.onglet_id in (select prive.onglets_responsable())
-         and new.onglet_id in (select prive.onglets_responsable())
+         old.section_id in (select prive.sections_responsable())
+         and new.section_id in (select prive.sections_responsable())
        ) then
-      raise exception 'Seul un responsable des deux onglets peut déplacer une tâche vers un autre onglet.'
+      raise exception 'Seul un responsable des deux sections peut déplacer une tâche vers une autre section.'
         using errcode = '42501';
     end if;
 
-    if old.onglet_id not in (select prive.onglets_responsable())
+    if old.section_id not in (select prive.sections_responsable())
        and old.cree_par <> v_uid
        and (new.titre, new.debut, new.fin, new.vehicule, new.client, new.adresse,
-            new.urgente, new.assignee_id, new.onglet_id)
+            new.urgente, new.assignee_id, new.section_id)
            is distinct from
            (old.titre, old.debut, old.fin, old.vehicule, old.client, old.adresse,
-            old.urgente, old.assignee_id, old.onglet_id) then
+            old.urgente, old.assignee_id, old.section_id) then
       raise exception 'Sur une tâche qui vous a été assignée, vous ne pouvez changer que le statut.'
         using errcode = '42501';
     end if;
   end if;
 
   if new.assignee_id is not null
-     and (new.assignee_id is distinct from old.assignee_id or new.onglet_id is distinct from old.onglet_id)
-     and not prive.peut_etre_assigne(new.assignee_id, new.onglet_id) then
-    raise exception 'La personne assignée n''a pas accès à cet onglet.' using errcode = '23514';
+     and (new.assignee_id is distinct from old.assignee_id or new.section_id is distinct from old.section_id)
+     and not prive.peut_etre_assigne(new.assignee_id, new.section_id) then
+    raise exception 'La personne assignée n''a pas accès à cette section.' using errcode = '23514';
   end if;
 
   new.titre := btrim(new.titre);
