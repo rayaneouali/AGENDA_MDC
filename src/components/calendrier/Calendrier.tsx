@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { animate, motion } from "motion/react";
 import FullCalendar, { type CalendarRef, type EventDisplayInfo, type EventInput, type EventSourceFuncInfo } from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/react/daygrid";
 import timeGridPlugin from "@fullcalendar/react/timegrid";
@@ -68,6 +69,8 @@ function abonnerSurvol(rappel: () => void) {
 function mouvementReduit() {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
+
+const DOUX = [0.22, 1, 0.36, 1] as const;
 
 /**
  * Déplacement refusé : la tâche revient en glissant de l'endroit où on l'avait
@@ -220,6 +223,16 @@ export function Calendrier({ sections, global = false, masqueesInitiales = [] }:
 
   const [vue, setVue] = useState<Vue>(vueInitiale);
   const [titre, setTitre] = useState("");
+  // Sens du dernier changement de période (-1 : vers le passé, 1 : vers le futur), pour animer le titre.
+  const [sensPeriode, setSensPeriode] = useState(0);
+  const idVues = useId();
+  const refGrille = useRef<HTMLDivElement>(null);
+  const periodePrecedente = useRef<{ type: string; debut: number } | null>(null);
+  // Apparition des tâches en cascade : seulement quand on change de période, de vue,
+  // de sections ou de filtres (pas à chaque mise à jour en temps réel).
+  const derniereRequete = useRef("");
+  const finCascade = useRef(0);
+  const rangCascade = useRef(0);
   const [chargement, setChargement] = useState(false);
   const [filtres, setFiltres] = useState<FiltresCalendrier>({ portee: "toutes", assignee: null, masquerTerminees: false });
   const [filtresOuverts, setFiltresOuverts] = useState(false);
@@ -270,6 +283,12 @@ export function Calendrier({ sections, global = false, masqueesInitiales = [] }:
       if (!cleSections) return [];
       const taches = await tachesPeriode(supabaseNavigateur(), cleSections.split(","), info.start, info.end, filtres, ctx.moi.id);
       tachesAffichees.current = new Map(taches.map((t) => [t.id, t]));
+      const requete = `${info.startStr}|${info.endStr}|${cleSections}|${JSON.stringify(filtres)}`;
+      if (requete !== derniereRequete.current) {
+        derniereRequete.current = requete;
+        finCascade.current = performance.now() + 900;
+        rangCascade.current = 0;
+      }
       return taches.map((t) => versEvenement(t, peutModifierEntierement(ctx, t)));
     },
     [cleSections, filtres, ctx],
@@ -345,9 +364,19 @@ export function Calendrier({ sections, global = false, masqueesInitiales = [] }:
   }
 
   const grille = vue.startsWith("timeGrid");
+  // Calendrier d'une seule section : ses accents (jour en cours, créneau sélectionné) prennent sa couleur.
+  const accent = !global && sections.length === 1 ? sections[0].couleur : null;
+  const styleAccent = accent
+    ? ({
+        "--fc-forma-primary": accent,
+        "--fc-forma-primary-over": accent,
+        "--fc-forma-primary-down": accent,
+        "--fc-forma-highlight": `rgb(${canauxRgb(accent)} / 0.2)`,
+      } as React.CSSProperties)
+    : undefined;
 
   return (
-    <div className="calendrier">
+    <div className="calendrier" style={styleAccent}>
       {/* Couleurs des sections (lues en base) pour la barre et les pointillés des tâches */}
       <style>{css}</style>
 
@@ -357,9 +386,10 @@ export function Calendrier({ sections, global = false, masqueesInitiales = [] }:
           {sections.map((s) => {
             const visible = !masquees.includes(s.slug);
             return (
-              <button
+              <motion.button
                 key={s.id}
                 type="button"
+                whileTap={{ scale: 0.94 }}
                 aria-pressed={visible}
                 onClick={() => basculer(s.slug)}
                 title={visible ? `Masquer ${s.nom}` : `Afficher ${s.nom}`}
@@ -379,7 +409,7 @@ export function Calendrier({ sections, global = false, masqueesInitiales = [] }:
                 ) : (
                   <EyeOff className="size-3.5 opacity-60" aria-hidden="true" />
                 )}
-              </button>
+              </motion.button>
             );
           })}
           {masquees.length === sections.length && (
@@ -402,8 +432,16 @@ export function Calendrier({ sections, global = false, masqueesInitiales = [] }:
               <ChevronRight className="size-5" />
             </button>
           </div>
-          <h2 className="min-w-0 truncate text-lg font-light tracking-[-0.01em] text-white first-letter:uppercase md:text-[1.35rem]" aria-live="polite">
-            {titre}
+          <h2 className="min-w-0 truncate text-lg font-light tracking-[-0.01em] text-white md:text-[1.35rem]" aria-live="polite">
+            <motion.span
+              key={titre}
+              className="inline-block first-letter:uppercase"
+              initial={{ opacity: 0, x: sensPeriode * 14 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.35, ease: DOUX }}
+            >
+              {titre}
+            </motion.span>
           </h2>
           {chargement && <Rotor className="ml-1 size-3.5 text-cendre" />}
         </div>
@@ -418,11 +456,20 @@ export function Calendrier({ sections, global = false, masqueesInitiales = [] }:
                 aria-selected={vue === v.id}
                 onClick={() => changerVue(v.id)}
                 className={clsx(
-                  "min-h-9 flex-1 rounded-full px-3.5 text-[0.8rem] font-medium transition-all duration-300 md:flex-none",
-                  vue === v.id ? "bg-white text-black" : "text-cendre hover:text-white",
+                  "relative min-h-9 flex-1 rounded-full px-3.5 text-[0.8rem] font-medium transition-colors duration-300 md:flex-none",
+                  vue === v.id ? "text-black" : "text-cendre hover:text-white",
                 )}
               >
-                {v.libelle}
+                {/* La pastille blanche glisse d'une vue à l'autre. */}
+                {vue === v.id && (
+                  <motion.span
+                    layoutId={`vue-active-${idVues}`}
+                    aria-hidden="true"
+                    className="absolute inset-0 rounded-full bg-white"
+                    transition={{ type: "spring", bounce: 0.2, duration: 0.5 }}
+                  />
+                )}
+                <span className="relative">{v.libelle}</span>
               </button>
             ))}
           </div>
@@ -506,6 +553,7 @@ export function Calendrier({ sections, global = false, masqueesInitiales = [] }:
 
       {/* Calendrier */}
       <div
+        ref={refGrille}
         className={clsx("mt-4 overflow-hidden rounded-[24px] border border-white/[0.07] bg-nuit-1/80 md:mt-5", grille && "pt-1")}
         onPointerDownCapture={surPointeurBas}
         onPointerMove={surPointeurBouge}
@@ -553,10 +601,30 @@ export function Calendrier({ sections, global = false, masqueesInitiales = [] }:
               cacherApercu();
               const type = info.view.type as Vue;
               const t = titrePeriode(type, info.view.currentStart, info.view.currentEnd, estMobile());
+              // Période suivante : la grille arrive par la droite ; précédente : par la gauche ;
+              // autre vue : simple fondu.
+              const avant = periodePrecedente.current;
+              const debut = info.view.currentStart.getTime();
+              const sens = avant && avant.type === type && avant.debut !== debut ? (debut > avant.debut ? 1 : -1) : 0;
+              periodePrecedente.current = { type, debut };
+              if (avant && refGrille.current && !mouvementReduit()) {
+                animate(
+                  refGrille.current,
+                  sens ? { opacity: [0.4, 1], x: [sens * 22, 0] } : { opacity: [0.35, 1], scale: [0.992, 1] },
+                  { duration: 0.38, ease: DOUX },
+                );
+              }
               differer(() => {
                 setTitre(t);
+                setSensPeriode(sens);
                 setVue(type);
               });
+            }}
+            eventDidMount={(info) => {
+              // Cascade : chaque tâche apparaît un instant après la précédente.
+              if (info.isMirror || performance.now() > finCascade.current || mouvementReduit()) return;
+              const rang = rangCascade.current++;
+              animate(info.el, { opacity: [0, 1], y: [8, 0] }, { duration: 0.4, delay: Math.min(rang, 16) * 0.028, ease: DOUX });
             }}
             eventClick={(info) => {
               info.jsEvent.preventDefault();

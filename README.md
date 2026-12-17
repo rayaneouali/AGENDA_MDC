@@ -15,6 +15,7 @@ Une nouvelle section s'ajoute avec **une seule ligne en base**.
 - **Calendrier Global** : les 3 sections ensemble, chacune dans sa couleur, avec une légende qui sert de filtre (un clic masque ou affiche une section). Il ne montre que ce que la personne a le droit de voir. Il n'apparaît que pour ceux qui voient au moins 2 sections.
 - **Tâches** : titre et heure obligatoires ; fin, véhicule, client, adresse (avec lien itinéraire), statut, badge **URGENT** et personne assignée en option.
 - **Équipe** (admin) : inviter par email, donner un rôle dans chaque section en un clic, retirer un accès, désactiver ou réactiver un compte.
+- **Animations discrètes** : en passant d'un calendrier à l'autre, la page arrive du côté où l'on va, avec une lueur de la couleur de la section ; les tâches apparaissent en cascade quand on change de période ; sur l'accueil, une tâche terminée s'efface et les autres glissent à sa place. Le calendrier reste en 2D. Le réglage « Réduire les animations » du téléphone ou de l'ordinateur est respecté.
 - Interface en français, heures de **Paris** (même sur un téléphone réglé sur un autre fuseau), installable sur l'écran d'accueil du téléphone.
 
 ### Le code visuel des tâches
@@ -31,7 +32,7 @@ Chaque information a son propre repère, pour qu'aucun ne se confonde avec la co
 
 Le rouge et l'ambre ne sont jamais utilisés comme couleur de section.
 
-Technique : Next.js 16 (App Router) + TypeScript, Supabase (Postgres, Auth, RLS), FullCalendar, Tailwind CSS. Le tout tient dans l'offre gratuite de Supabase.
+Technique : Next.js 16 (App Router) + TypeScript, Supabase (Postgres, Auth, RLS), FullCalendar, Tailwind CSS, Framer Motion (`motion`). Le tout tient dans l'offre gratuite de Supabase.
 
 ---
 

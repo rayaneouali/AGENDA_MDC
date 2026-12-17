@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { chargerContexte } from "@/lib/contexte";
 import { CalendrierDiffere } from "@/components/calendrier/CalendrierDiffere";
 import { Legende } from "@/components/taches/Marqueurs";
+import { TransitionSection } from "@/components/mouvement/TransitionSection";
 import type { Contexte, Section } from "@/lib/domaine/types";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -28,7 +29,7 @@ export default async function PageSection({ params }: Props) {
   if (!section) notFound();
 
   return (
-    <div className="animate-apparition">
+    <TransitionSection key={section.id} rang={section.ordre} couleurs={[section.couleur]}>
       <div className="mb-6 flex flex-col gap-4 md:mb-8 md:flex-row md:items-end md:justify-between">
         <div>
           <p className="etiquette flex items-center gap-2 text-cendre">
@@ -40,6 +41,6 @@ export default async function PageSection({ params }: Props) {
         <Legende className="md:justify-end md:pb-2" />
       </div>
       <CalendrierDiffere key={section.id} sections={[section]} />
-    </div>
+    </TransitionSection>
   );
 }

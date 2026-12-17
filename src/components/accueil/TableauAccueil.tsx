@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useState } from "react";
 import { clsx } from "clsx";
+import { AnimatePresence, motion } from "motion/react";
 import { AlarmClockOff, CalendarRange, Coffee, Flame, Sparkles } from "lucide-react";
 import { useContexte } from "@/components/fournisseurs/FournisseurContexte";
 import { useEditeurTache } from "@/components/taches/EditeurTache";
@@ -110,11 +111,9 @@ export function TableauAccueil({ initial, prenom }: { initial: Accueil; prenom: 
       {/* Urgentes */}
       <Rubrique id="urgentes" titre="Urgentes" nombre={accueil.urgentes.length} teinte="#ff4d5e" sousTitre="Non terminées, à traiter en priorité.">
         {accueil.urgentes.length ? (
-          <Grille>
-            {accueil.urgentes.map((t, i) => (
-              <CarteTache key={t.id + t.modifie_le} tache={t} moment="jour" montrerSection={montrerSection} index={i} />
-            ))}
-          </Grille>
+          <GrilleTaches taches={accueil.urgentes}>
+            {(t, i) => <CarteTache key={t.id + t.modifie_le} tache={t} moment="jour" montrerSection={montrerSection} index={i} />}
+          </GrilleTaches>
         ) : (
           <Vide icone={<Coffee className="size-5" />}>Aucune urgence. Tout est sous contrôle.</Vide>
         )}
@@ -123,11 +122,9 @@ export function TableauAccueil({ initial, prenom }: { initial: Accueil; prenom: 
       {/* Manquées */}
       <Rubrique id="manquees" titre="Manquées" nombre={accueil.manquees.length} teinte="#ff8f9a" sousTitre="L'heure est passée et la tâche est toujours « à faire ».">
         {accueil.manquees.length ? (
-          <Grille>
-            {accueil.manquees.map((t, i) => (
-              <CarteTache key={t.id + t.modifie_le} tache={t} moment="retard" montrerSection={montrerSection} index={i} />
-            ))}
-          </Grille>
+          <GrilleTaches taches={accueil.manquees}>
+            {(t, i) => <CarteTache key={t.id + t.modifie_le} tache={t} moment="retard" montrerSection={montrerSection} index={i} />}
+          </GrilleTaches>
         ) : (
           <Vide icone={<Sparkles className="size-5" />}>Aucune tâche oubliée. Bravo.</Vide>
         )}
@@ -143,11 +140,9 @@ export function TableauAccueil({ initial, prenom }: { initial: Accueil; prenom: 
                   <span className="text-titre-s font-light text-white first-letter:uppercase">{jourRelatif(taches[0].debut)}</span>
                   <span className="text-sm text-cendre">{versParis(taches[0].debut).toFormat("d LLLL")}</span>
                 </h3>
-                <Grille>
-                  {taches.map((t, i) => (
-                    <CarteTache key={t.id + t.modifie_le} tache={t} montrerSection={montrerSection} index={i} />
-                  ))}
-                </Grille>
+                <GrilleTaches taches={taches}>
+                  {(t, i) => <CarteTache key={t.id + t.modifie_le} tache={t} montrerSection={montrerSection} index={i} />}
+                </GrilleTaches>
               </div>
             ))}
           </div>
@@ -245,8 +240,31 @@ function LegendeSections() {
   );
 }
 
-function Grille({ children }: { children: React.ReactNode }) {
-  return <div className="grid gap-3 md:grid-cols-2 md:gap-4">{children}</div>;
+/**
+ * Grille de cartes animée : quand une tâche quitte la liste (terminée, plus
+ * urgente…), sa carte s'efface et les autres glissent pour combler la place ;
+ * une tâche qui arrive apparaît en douceur. Au premier affichage, les cartes
+ * gardent leur apparition en cascade (CSS).
+ */
+function GrilleTaches({ taches, children }: { taches: Tache[]; children: (t: Tache, i: number) => React.ReactNode }) {
+  return (
+    <div className="grid gap-3 md:grid-cols-2 md:gap-4">
+      <AnimatePresence initial={false} mode="popLayout">
+        {taches.map((t, i) => (
+          <motion.div
+            key={t.id}
+            layout
+            initial={{ opacity: 0, y: 14, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.94, transition: { duration: 0.22 } }}
+            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+          >
+            {children(t, i)}
+          </motion.div>
+        ))}
+      </AnimatePresence>
+    </div>
+  );
 }
 
 function Vide({ icone, children }: { icone: React.ReactNode; children: React.ReactNode }) {

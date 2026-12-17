@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { chargerContexte } from "@/lib/contexte";
 import { CalendrierDiffere } from "@/components/calendrier/CalendrierDiffere";
 import { Legende } from "@/components/taches/Marqueurs";
+import { TransitionSection } from "@/components/mouvement/TransitionSection";
 import { aCalendrierGlobal } from "@/lib/domaine/sections";
 
 export const metadata: Metadata = { title: "Global" };
@@ -25,7 +26,8 @@ export default async function PageGlobal({ searchParams }: Props) {
   const masquees = (typeof masquer === "string" ? masquer.split(",") : []).filter((m) => slugs.has(m));
 
   return (
-    <div className="animate-apparition">
+    // Le Global est à gauche des sections dans la navigation (rang 0).
+    <TransitionSection rang={0} couleurs={ctx.sections.map((s) => s.couleur)}>
       <div className="mb-6 flex flex-col gap-4 md:mb-8 md:flex-row md:items-end md:justify-between">
         <div>
           <p className="etiquette flex items-center gap-2 text-cendre">
@@ -41,6 +43,6 @@ export default async function PageGlobal({ searchParams }: Props) {
         <Legende className="md:justify-end md:pb-2" />
       </div>
       <CalendrierDiffere sections={ctx.sections} global masqueesInitiales={masquees} />
-    </div>
+    </TransitionSection>
   );
 }
