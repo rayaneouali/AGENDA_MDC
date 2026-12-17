@@ -5,7 +5,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { messageErreur } from "@/lib/domaine/erreurs";
 import type { Role } from "@/lib/domaine/types";
 import { AccesRefuse, exigerAdmin } from "./garde";
-import { developperAcces, estRole, estUuid, normaliserEmail, normaliserNom, validerAcces } from "./validation";
+import { estRole, estUuid, normaliserEmail, normaliserNom, sectionsConnues, validerAcces } from "./validation";
 
 /**
  * Actions de l'espace admin, exécutées UNIQUEMENT sur le serveur.
@@ -39,7 +39,7 @@ async function enTantQuAdmin(action: (g: Garde) => Promise<ResultatAdmin>): Prom
 const refus = (erreur: string): ResultatAdmin => ({ ok: false, erreur });
 
 function lienInvitation() {
-  const site = (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
+  const site = (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3001").replace(/\/$/, "");
   return `${site}/auth/confirmer?type=invite`;
 }
 
@@ -48,22 +48,21 @@ function estDejaInscrit(erreur: { message?: string; code?: string }) {
 }
 
 /**
- * Invite une personne par email et lui donne accès aux onglets choisis.
- * Un accès sur un onglet qui a des sous-onglets (Transport) est donné sur
- * chacun de ses sous-onglets (Poids lourd et Poids léger), avec le même rôle.
+ * Invite une personne par email et lui donne accès aux sections choisies
+ * (Opérationnel, Bureau, Projets parallèles), avec un rôle dans chacune.
+ * Les sections sont vérifiées AVANT d'envoyer l'invitation.
  */
 export async function inviter(saisie: { email: unknown; nom: unknown; acces: unknown }): Promise<ResultatAdmin> {
   return enTantQuAdmin(async ({ supabase }) => {
     const email = normaliserEmail(saisie.email);
     if (!email) return refus("Adresse email invalide.");
     const nom = normaliserNom(saisie.nom);
-    const demandes = validerAcces(saisie.acces);
-    if (!demandes) return refus("Choisissez au moins un onglet et un rôle.");
+    const acces = validerAcces(saisie.acces);
+    if (!acces) return refus("Choisissez au moins une section et un rôle.");
 
-    const { data: onglets, error: eOnglets } = await supabase.from("onglets").select("id, parent_id");
-    if (eOnglets) return refus(messageErreur(eOnglets));
-    const acces = developperAcces(demandes, onglets ?? []);
-    if (!acces) return refus("Un des onglets choisis n'existe pas.");
+    const { data: sections, error: eSections } = await supabase.from("sections").select("id");
+    if (eSections) return refus(messageErreur(eSections));
+    if (!sectionsConnues(acces, sections ?? [])) return refus("Une des sections choisies n'existe pas.");
 
     const { data, error } = await supabaseAdmin().auth.admin.inviteUserByEmail(email, {
       data: nom ? { nom } : {},
@@ -76,8 +75,8 @@ export async function inviter(saisie: { email: unknown; nom: unknown; acces: unk
 
     // Le profil est créé automatiquement par la base à la création du compte.
     const { error: eAcces } = await supabase
-      .from("acces_onglets")
-      .insert(acces.map((a) => ({ profil_id: data.user.id, onglet_id: a.ongletId, role: a.role })));
+      .from("acces_sections")
+      .insert(acces.map((a) => ({ profil_id: data.user.id, section_id: a.sectionId, role: a.role })));
     if (eAcces) return refus(`Invitation envoyée, mais les accès n'ont pas pu être enregistrés : ${messageErreur(eAcces)}`);
 
     revalidatePath("/admin");
@@ -100,43 +99,29 @@ export async function renvoyerInvitation(profilId: unknown): Promise<ResultatAdm
   });
 }
 
-/**
- * Donne, change ou retire (role = null) l'accès d'une personne à un onglet.
- * Sur un onglet qui a des sous-onglets (Transport), le changement s'applique
- * en une seule requête à tous ses sous-onglets : l'accès « Transport » en 1 clic.
- */
-export async function changerRole(profilId: unknown, ongletId: unknown, role: unknown): Promise<ResultatAdmin> {
+/** Donne, change ou retire (role = null) l'accès d'une personne à une section. */
+export async function changerRole(profilId: unknown, sectionId: unknown, role: unknown): Promise<ResultatAdmin> {
   return enTantQuAdmin(async ({ supabase }) => {
-    if (!estUuid(profilId) || !estUuid(ongletId)) return refus("Paramètres invalides.");
+    if (!estUuid(profilId) || !estUuid(sectionId)) return refus("Paramètres invalides.");
     if (role !== null && !estRole(role)) return refus("Rôle invalide.");
 
-    const { data: lignes, error: eOnglets } = await supabase
-      .from("onglets")
-      .select("id, nom, parent_id")
-      .or(`id.eq.${ongletId},parent_id.eq.${ongletId}`);
-    if (eOnglets) return refus(messageErreur(eOnglets));
-    const onglet = (lignes ?? []).find((o) => o.id === ongletId);
-    if (!onglet) return refus("Onglet inconnu.");
-    const enfants = (lignes ?? []).filter((o) => o.parent_id === ongletId);
-    const cibles = enfants.length > 0 ? enfants.map((o) => o.id) : [ongletId];
-    const portee = enfants.length > 0 ? ` sur tout ${onglet.nom}` : "";
+    const { data: section, error: eSection } = await supabase.from("sections").select("id, nom").eq("id", sectionId).maybeSingle();
+    if (eSection) return refus(messageErreur(eSection));
+    if (!section) return refus("Section inconnue.");
 
     if (role === null) {
-      const { error } = await supabase.from("acces_onglets").delete().eq("profil_id", profilId).in("onglet_id", cibles);
+      const { error } = await supabase.from("acces_sections").delete().eq("profil_id", profilId).eq("section_id", sectionId);
       if (error) return refus(messageErreur(error));
       revalidatePath("/admin");
-      return { ok: true, message: `Accès retiré${portee}.` };
+      return { ok: true, message: `${section.nom} : accès retiré.` };
     }
 
     const { error } = await supabase
-      .from("acces_onglets")
-      .upsert(
-        cibles.map((id) => ({ profil_id: profilId, onglet_id: id, role: role as Role })),
-        { onConflict: "profil_id,onglet_id" },
-      );
+      .from("acces_sections")
+      .upsert({ profil_id: profilId, section_id: sectionId, role: role as Role }, { onConflict: "profil_id,section_id" });
     if (error) return refus(messageErreur(error));
     revalidatePath("/admin");
-    return { ok: true, message: `${role === "responsable" ? "Désormais responsable" : "Désormais employé"}${portee}.` };
+    return { ok: true, message: `${section.nom} : désormais ${role === "responsable" ? "responsable" : "employé"}.` };
   });
 }
 

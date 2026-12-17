@@ -9,37 +9,31 @@ const OPTIONS: { valeur: Role | null; libelle: string; court: string }[] = [
   { valeur: "responsable", libelle: "Responsable", court: "Responsable" },
 ];
 
-/**
- * Rôle d'une personne dans un onglet, modifiable en un clic.
- * « mixte » : rôles différents selon les sous-onglets (aucune option n'est cochée).
- */
+/** Rôle d'une personne dans une section, modifiable en un clic. */
 export function SelecteurRole({
   valeur,
   onChange,
   disabled,
   libelle,
   enCours,
-  mixte,
 }: {
   valeur: Role | null;
   onChange: (r: Role | null) => void;
   disabled?: boolean;
   libelle: string;
   enCours?: boolean;
-  mixte?: boolean;
 }) {
   return (
     <div
       role="radiogroup"
-      aria-label={mixte ? `${libelle} (rôles différents selon les sous-onglets)` : libelle}
+      aria-label={libelle}
       className={clsx(
-        "inline-flex w-full items-stretch gap-0.5 rounded-full border bg-white/[0.03] p-0.5 transition-opacity",
-        mixte ? "border-dashed border-white/25" : "border-white/[0.07]",
+        "inline-flex w-full items-stretch gap-0.5 rounded-full border border-white/[0.07] bg-white/[0.03] p-0.5 transition-opacity",
         enCours && "opacity-60",
       )}
     >
       {OPTIONS.map((o) => {
-        const actif = !mixte && o.valeur === valeur;
+        const actif = o.valeur === valeur;
         return (
           <button
             key={o.libelle}

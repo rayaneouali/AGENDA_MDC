@@ -1,36 +1,70 @@
 import { describe, expect, it } from "vitest";
-import { developperAcces } from "./validation";
+import { estRole, normaliserEmail, normaliserNom, sectionsConnues, validerAcces } from "./validation";
 
-const onglets = [
-  { id: "rack", parent_id: null },
-  { id: "transport", parent_id: null },
-  { id: "poids-lourd", parent_id: "transport" },
-  { id: "poids-leger", parent_id: "transport" },
-];
+const OPERATIONNEL = "b0000000-0000-4000-8000-000000000001";
+const BUREAU = "b0000000-0000-4000-8000-000000000002";
 
-describe("developperAcces", () => {
-  it("un accès Transport devient le même rôle sur chaque sous-onglet", () => {
-    expect(developperAcces([{ ongletId: "transport", role: "responsable" }], onglets)).toEqual([
-      { ongletId: "poids-lourd", role: "responsable" },
-      { ongletId: "poids-leger", role: "responsable" },
+describe("validerAcces", () => {
+  it("accepte une liste d'accès valide", () => {
+    expect(
+      validerAcces([
+        { sectionId: OPERATIONNEL, role: "employe" },
+        { sectionId: BUREAU, role: "responsable" },
+      ]),
+    ).toEqual([
+      { sectionId: OPERATIONNEL, role: "employe" },
+      { sectionId: BUREAU, role: "responsable" },
     ]);
   });
 
-  it("un choix fait sur un sous-onglet l'emporte sur celui du parent, dans n'importe quel ordre", () => {
-    const attendu = [
-      { ongletId: "poids-leger", role: "employe" },
-      { ongletId: "poids-lourd", role: "responsable" },
-    ];
-    const tri = (l: { ongletId: string }[] | null) => [...(l ?? [])].sort((a, b) => a.ongletId.localeCompare(b.ongletId));
-    expect(tri(developperAcces([{ ongletId: "transport", role: "responsable" }, { ongletId: "poids-leger", role: "employe" }], onglets))).toEqual(attendu);
-    expect(tri(developperAcces([{ ongletId: "poids-leger", role: "employe" }, { ongletId: "transport", role: "responsable" }], onglets))).toEqual(attendu);
+  it.each([
+    ["liste vide", []],
+    ["pas une liste", { sectionId: OPERATIONNEL, role: "employe" }],
+    ["identifiant de section invalide", [{ sectionId: "operationnel", role: "employe" }]],
+    ["rôle admin (jamais donné par l'application)", [{ sectionId: OPERATIONNEL, role: "admin" }]],
+    ["rôle inconnu", [{ sectionId: OPERATIONNEL, role: "patron" }]],
+    ["deux fois la même section", [{ sectionId: OPERATIONNEL, role: "employe" }, { sectionId: OPERATIONNEL, role: "responsable" }]],
+    ["liste démesurée", Array.from({ length: 51 }, (_, i) => ({ sectionId: `b0000000-0000-4000-8000-${String(i).padStart(12, "0")}`, role: "employe" }))],
+  ])("refuse : %s", (_, saisie) => {
+    expect(validerAcces(saisie)).toBeNull();
+  });
+});
+
+describe("sectionsConnues", () => {
+  const enBase = [{ id: OPERATIONNEL }, { id: BUREAU }];
+
+  it("vrai quand toutes les sections demandées existent", () => {
+    expect(sectionsConnues([{ sectionId: BUREAU, role: "employe" }], enBase)).toBe(true);
   });
 
-  it("un onglet sans sous-onglet reste tel quel", () => {
-    expect(developperAcces([{ ongletId: "rack", role: "employe" }], onglets)).toEqual([{ ongletId: "rack", role: "employe" }]);
+  it("faux dès qu'une section demandée n'existe pas", () => {
+    expect(
+      sectionsConnues(
+        [
+          { sectionId: BUREAU, role: "employe" },
+          { sectionId: "b0000000-0000-4000-8000-0000000000ff", role: "employe" },
+        ],
+        enBase,
+      ),
+    ).toBe(false);
+  });
+});
+
+describe("contrôles simples", () => {
+  it("rôles acceptés : employé et responsable seulement", () => {
+    expect(estRole("employe")).toBe(true);
+    expect(estRole("responsable")).toBe(true);
+    expect(estRole("admin")).toBe(false);
   });
 
-  it("refuse un onglet qui n'existe pas", () => {
-    expect(developperAcces([{ ongletId: "inconnu", role: "employe" }], onglets)).toBeNull();
+  it("email : nettoyé et mis en minuscules, refusé s'il est invalide", () => {
+    expect(normaliserEmail("  Nadia.Haddad@Rayonnage.TEST ")).toBe("nadia.haddad@rayonnage.test");
+    expect(normaliserEmail("pas-un-email")).toBeNull();
+    expect(normaliserEmail(42)).toBeNull();
+  });
+
+  it("nom : espaces en trop retirés, vide = pas de nom", () => {
+    expect(normaliserNom("  Nadia   Haddad ")).toBe("Nadia Haddad");
+    expect(normaliserNom("   ")).toBeNull();
   });
 });

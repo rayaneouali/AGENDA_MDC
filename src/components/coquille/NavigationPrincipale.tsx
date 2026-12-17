@@ -7,7 +7,7 @@ import { clsx } from "clsx";
 import { useContexte } from "@/components/fournisseurs/FournisseurContexte";
 import { estActif, liensNavigation } from "./liens";
 
-/** Navigation en pilules (ordinateur), avec un indicateur qui glisse sous l'onglet actif. */
+/** Navigation en pilules (ordinateur), avec un indicateur qui glisse sous l'élément actif. */
 export function NavigationPrincipale() {
   const ctx = useContexte();
   const chemin = usePathname();

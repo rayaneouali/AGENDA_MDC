@@ -17,14 +17,14 @@ export const chargerContexte = cache(async (): Promise<Contexte> => {
   const uid = jeton?.claims?.sub;
   if (!uid) redirect("/connexion");
 
-  const [moi, onglets, acces, personnes] = await Promise.all([
+  const [moi, sections, acces, personnes] = await Promise.all([
     supabase.from("profils").select("id, email, nom, est_admin").eq("id", uid).maybeSingle(),
-    supabase.from("onglets").select("*").order("ordre").order("nom"),
-    supabase.from("acces_onglets").select("profil_id, onglet_id, role"),
+    supabase.from("sections").select("*").order("ordre").order("nom"),
+    supabase.from("acces_sections").select("profil_id, section_id, role"),
     supabase.from("profils").select("id, nom, email").order("nom", { nullsFirst: false }),
   ]);
 
-  const erreur = moi.error ?? onglets.error ?? acces.error ?? personnes.error;
+  const erreur = moi.error ?? sections.error ?? acces.error ?? personnes.error;
   if (erreur) throw new Error(`Chargement impossible : ${erreur.message}`);
 
   // Profil invisible = compte désactivé (les règles RLS ne lui montrent plus rien).
@@ -32,12 +32,12 @@ export const chargerContexte = cache(async (): Promise<Contexte> => {
 
   const mesRoles: Record<string, Role> = {};
   for (const a of acces.data ?? []) {
-    if (a.profil_id === uid) mesRoles[a.onglet_id] = a.role;
+    if (a.profil_id === uid) mesRoles[a.section_id] = a.role;
   }
 
   return {
     moi: moi.data,
-    onglets: onglets.data ?? [],
+    sections: sections.data ?? [],
     mesRoles,
     personnes: personnes.data ?? [],
     acces: acces.data ?? [],

@@ -42,7 +42,7 @@ if (motDePasse !== undefined && motDePasse.length < 8) arreter("Le mot de passe 
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const cle = process.env.SUPABASE_SECRET_KEY;
-const site = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+const site = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3001";
 if (!url || !cle) arreter("NEXT_PUBLIC_SUPABASE_URL et SUPABASE_SECRET_KEY doivent être définies (voir .env.example).");
 
 const supabase = createClient(url, cle, { auth: { autoRefreshToken: false, persistSession: false } });
@@ -89,4 +89,4 @@ if (erreurProfil) arreter(`Promotion impossible : ${erreurProfil.message}`);
 
 await supabase.auth.admin.updateUserById(utilisateur.id, { ban_duration: "none" });
 
-console.log(`✔ ${email} est maintenant ADMINISTRATEUR (accès à tous les onglets et à l'espace Équipe).\n`);
+console.log(`✔ ${email} est maintenant ADMINISTRATEUR (accès à toutes les sections et à l'espace Équipe).\n`);

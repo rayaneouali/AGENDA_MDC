@@ -15,7 +15,8 @@ export default async function LayoutApplication({ children }: { children: React.
     <FournisseurContexte valeur={contexte}>
       <FournisseurNotifications>
         <FournisseurEditeurTache>
-          <div className="relative isolate min-h-dvh">
+          {/* overflow-x-clip : les halos décoratifs (logo vivant) ne doivent jamais élargir la page sur téléphone. */}
+          <div className="relative isolate min-h-dvh overflow-x-clip">
             {/* « designed by RAYN STUDIO » en fond d'écran, derrière toute l'interface (tous les écrans). */}
             <FiligraneRayn className="-z-10" />
             {/* Grand écran : le logo vivant dans le coin en bas, derrière le contenu ; il s'allume à l'approche du pointeur. */}

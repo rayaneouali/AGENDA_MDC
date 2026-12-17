@@ -9,7 +9,7 @@ export function FournisseurContexte({ valeur, children }: { valeur: Contexte; ch
   return <ContexteUtilisateur value={valeur}>{children}</ContexteUtilisateur>;
 }
 
-/** Tout ce que l'on sait de la personne connectée (rôles, onglets, collègues). */
+/** Tout ce que l'on sait de la personne connectée (rôles, sections, collègues). */
 export function useContexte() {
   const valeur = use(ContexteUtilisateur);
   if (!valeur) throw new Error("useContexte doit être utilisé dans <FournisseurContexte>.");

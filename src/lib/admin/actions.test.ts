@@ -20,30 +20,36 @@ import { changerActivation, changerRole, inviter, renvoyerInvitation } from "./a
 
 const ADMIN = "a0000000-0000-4000-8000-000000000001";
 const AUTRE = "a0000000-0000-4000-8000-000000000003";
-const ONGLET = "b0000000-0000-4000-8000-000000000001";
-const TRANSPORT = "b0000000-0000-4000-8000-000000000002";
-const POIDS_LOURD = "b0000000-0000-4000-8000-000000000003";
-const POIDS_LEGER = "b0000000-0000-4000-8000-000000000004";
+const OPERATIONNEL = "b0000000-0000-4000-8000-000000000001";
+const BUREAU = "b0000000-0000-4000-8000-000000000002";
+const PROJETS = "b0000000-0000-4000-8000-000000000003";
+const INCONNUE = "b0000000-0000-4000-8000-0000000000ff";
 
-/** Les onglets en base : Rack (ONGLET) et Transport, qui contient Poids lourd et Poids léger. */
-const ONGLETS_EN_BASE = [
-  { id: ONGLET, nom: "Rack", parent_id: null },
-  { id: TRANSPORT, nom: "Transport", parent_id: null },
-  { id: POIDS_LOURD, nom: "Poids lourd", parent_id: TRANSPORT },
-  { id: POIDS_LEGER, nom: "Poids léger", parent_id: TRANSPORT },
+/** Les sections en base. */
+const SECTIONS_EN_BASE = [
+  { id: OPERATIONNEL, nom: "Opérationnel" },
+  { id: BUREAU, nom: "Bureau" },
+  { id: PROJETS, nom: "Projets parallèles" },
 ];
 
 type Journal = string[];
 
-/** Requête factice : chaque méthode est enregistrée, l'objet est « attendable ». */
-function requete(journal: Journal, table: string, resultat: () => unknown) {
+type Appel = { methode: string; args: unknown[] };
+
+/**
+ * Requête factice : chaque méthode est enregistrée, l'objet est « attendable ».
+ * Le résultat est calculé à partir des appels faits sur CETTE requête.
+ */
+function requete(journal: Journal, table: string, resultat: (appels: Appel[]) => unknown) {
+  const appels: Appel[] = [];
   const cible: Record<string | symbol, unknown> = {};
   const q: unknown = new Proxy(cible, {
     get(_, prop) {
       if (prop === "then") {
-        return (ok: (v: unknown) => unknown, ko: (e: unknown) => unknown) => Promise.resolve(resultat()).then(ok, ko);
+        return (ok: (v: unknown) => unknown, ko: (e: unknown) => unknown) => Promise.resolve(resultat(appels)).then(ok, ko);
       }
       return (...args: unknown[]) => {
+        appels.push({ methode: String(prop), args });
         journal.push(`${table}.${String(prop)}(${JSON.stringify(args)})`);
         return q;
       };
@@ -52,14 +58,21 @@ function requete(journal: Journal, table: string, resultat: () => unknown) {
   return q;
 }
 
+/** Table « sections » factice : liste complète, ou une seule ligne avec .eq("id", …).maybeSingle(). */
+function lireSections(appels: Appel[]) {
+  if (!appels.some((a) => a.methode === "maybeSingle")) return { data: SECTIONS_EN_BASE, error: null };
+  const id = appels.find((a) => a.methode === "eq" && a.args[0] === "id")?.args[1];
+  return { data: SECTIONS_EN_BASE.find((s) => s.id === id) ?? null, error: null };
+}
+
 /** Client « session » factice : qui est connecté, et son profil. */
 function clientSession(journal: Journal, uid: string | null, profil: { est_admin: boolean; actif: boolean } | null) {
   return {
     auth: { getClaims: async () => ({ data: uid ? { claims: { sub: uid } } : null, error: null }) },
     from: (table: string) =>
-      requete(journal, table, () => {
+      requete(journal, table, (appels) => {
         if (table === "profils") return { data: profil && uid ? { id: uid, ...profil } : null, error: null };
-        if (table === "onglets") return { data: ONGLETS_EN_BASE, error: null };
+        if (table === "sections") return lireSections(appels);
         return { data: null, error: null };
       }),
   };
@@ -74,14 +87,14 @@ function clientAdmin(journal: Journal) {
           journal.push(`auth.inviteUserByEmail(${email}, ${JSON.stringify(options)})`);
           return { data: { user: { id: AUTRE } }, error: null };
         }),
-        getUserById: vi.fn(async () => ({ data: { user: { id: AUTRE, email: "x@agenda.test", email_confirmed_at: null } }, error: null })),
+        getUserById: vi.fn(async () => ({ data: { user: { id: AUTRE, email: "x@rayonnage.test", email_confirmed_at: null } }, error: null })),
         updateUserById: vi.fn(async (id: string, attrs: unknown) => {
           journal.push(`auth.updateUserById(${id}, ${JSON.stringify(attrs)})`);
           return { data: {}, error: null };
         }),
       },
     },
-    from: (table: string) => requete(journal, `admin:${table}`, () => ({ data: { email: "x@agenda.test" }, error: null })),
+    from: (table: string) => requete(journal, `admin:${table}`, () => ({ data: { email: "x@rayonnage.test" }, error: null })),
   };
 }
 
@@ -93,10 +106,10 @@ function connecter(uid: string | null, profil: { est_admin: boolean; actif: bool
 }
 
 const toutesLesActions = {
-  inviter: () => inviter({ email: "nouveau@agenda.test", nom: "Nouveau", acces: [{ ongletId: ONGLET, role: "employe" }] }),
+  inviter: () => inviter({ email: "nouveau@rayonnage.test", nom: "Nouveau", acces: [{ sectionId: BUREAU, role: "employe" }] }),
   renvoyerInvitation: () => renvoyerInvitation(AUTRE),
-  changerRole: () => changerRole(AUTRE, ONGLET, "responsable"),
-  retirerAcces: () => changerRole(AUTRE, ONGLET, null),
+  changerRole: () => changerRole(AUTRE, BUREAU, "responsable"),
+  retirerAcces: () => changerRole(AUTRE, BUREAU, null),
   desactiver: () => changerActivation(AUTRE, false),
   reactiver: () => changerActivation(AUTRE, true),
 };
@@ -140,65 +153,64 @@ describe("garde-fous côté admin", () => {
   });
 
   it.each([
-    ["email invalide", { email: "pas-un-email", nom: "", acces: [{ ongletId: ONGLET, role: "employe" }] }],
-    ["aucun onglet", { email: "a@b.fr", nom: "", acces: [] }],
-    ["rôle inventé (admin)", { email: "a@b.fr", nom: "", acces: [{ ongletId: ONGLET, role: "admin" }] }],
-    ["onglet non valide", { email: "a@b.fr", nom: "", acces: [{ ongletId: "'; drop table--", role: "employe" }] }],
+    ["email invalide", { email: "pas-un-email", nom: "", acces: [{ sectionId: BUREAU, role: "employe" }] }],
+    ["aucune section", { email: "a@b.fr", nom: "", acces: [] }],
+    ["rôle inventé (admin)", { email: "a@b.fr", nom: "", acces: [{ sectionId: BUREAU, role: "admin" }] }],
+    ["section non valide", { email: "a@b.fr", nom: "", acces: [{ sectionId: "'; drop table--", role: "employe" }] }],
+    ["section qui n'existe pas", { email: "a@b.fr", nom: "", acces: [{ sectionId: INCONNUE, role: "employe" }] }],
   ])("invitation refusée : %s", async (_, saisie) => {
     const r = await inviter(saisie);
     expect(r.ok).toBe(false);
+    // Aucune invitation n'est envoyée : la clé secrète n'est même pas utilisée.
     expect(supabaseAdmin).not.toHaveBeenCalled();
+    expect(journal.filter((l) => l.startsWith("acces_sections"))).toEqual([]);
   });
 
   it("on ne peut pas donner le rôle admin via changerRole", async () => {
-    const r = await changerRole(AUTRE, ONGLET, "admin");
+    const r = await changerRole(AUTRE, BUREAU, "admin");
     expect(r).toEqual({ ok: false, erreur: "Rôle invalide." });
-    expect(journal.filter((l) => l.startsWith("acces_onglets"))).toEqual([]);
+    expect(journal.filter((l) => l.startsWith("acces_sections"))).toEqual([]);
   });
 
   it("invitation valide : email normalisé, accès écrits avec la session de l'admin (RLS)", async () => {
-    const r = await inviter({ email: "  Julie.Roux@Agenda.TEST ", nom: " Julie  Roux ", acces: [{ ongletId: ONGLET, role: "employe" }] });
-    expect(r).toEqual({ ok: true, message: "Invitation envoyée à julie.roux@agenda.test." });
-    expect(journal.some((l) => l.startsWith("auth.inviteUserByEmail(julie.roux@agenda.test") && l.includes("Julie Roux") && l.includes("/auth/confirmer?type=invite"))).toBe(true);
-    expect(journal.some((l) => l.startsWith("acces_onglets.insert"))).toBe(true);
-    expect(journal.some((l) => l.startsWith("admin:acces_onglets"))).toBe(false);
+    const r = await inviter({
+      email: "  Julie.Roux@Rayonnage.TEST ",
+      nom: " Julie  Roux ",
+      acces: [
+        { sectionId: BUREAU, role: "employe" },
+        { sectionId: PROJETS, role: "responsable" },
+      ],
+    });
+    expect(r).toEqual({ ok: true, message: "Invitation envoyée à julie.roux@rayonnage.test." });
+    expect(journal.some((l) => l.startsWith("auth.inviteUserByEmail(julie.roux@rayonnage.test") && l.includes("Julie Roux") && l.includes("/auth/confirmer?type=invite"))).toBe(true);
+    const insertion = journal.find((l) => l.startsWith("acces_sections.insert"));
+    expect(insertion).toContain(`{"profil_id":"${AUTRE}","section_id":"${BUREAU}","role":"employe"}`);
+    expect(insertion).toContain(`{"profil_id":"${AUTRE}","section_id":"${PROJETS}","role":"responsable"}`);
+    expect(journal.some((l) => l.startsWith("admin:acces_sections"))).toBe(false);
   });
 
-  it("accès « Transport » en 1 clic : le même rôle sur les deux sous-onglets, en une seule requête", async () => {
-    const r = await changerRole(AUTRE, TRANSPORT, "responsable");
-    expect(r).toEqual({ ok: true, message: "Désormais responsable sur tout Transport." });
-    const ecritures = journal.filter((l) => /^acces_onglets\.(insert|upsert|update|delete)/.test(l));
+  it("changer un rôle : une seule écriture, sur la section demandée", async () => {
+    const r = await changerRole(AUTRE, BUREAU, "responsable");
+    expect(r).toEqual({ ok: true, message: "Bureau : désormais responsable." });
+    const ecritures = journal.filter((l) => /^acces_sections\.(insert|upsert|update|delete)/.test(l));
     expect(ecritures).toHaveLength(1);
-    expect(ecritures[0]).toContain(`{"profil_id":"${AUTRE}","onglet_id":"${POIDS_LOURD}","role":"responsable"}`);
-    expect(ecritures[0]).toContain(`{"profil_id":"${AUTRE}","onglet_id":"${POIDS_LEGER}","role":"responsable"}`);
-    expect(ecritures[0]).not.toContain(TRANSPORT);
+    expect(ecritures[0]).toContain(`{"profil_id":"${AUTRE}","section_id":"${BUREAU}","role":"responsable"}`);
+    expect(ecritures[0]).not.toContain(OPERATIONNEL);
+    // Écrit avec la session de l'admin : la base revérifie (RLS), jamais avec la clé secrète.
+    expect(journal.some((l) => l.startsWith("admin:acces_sections"))).toBe(false);
   });
 
-  it("retirer l'accès « Transport » le retire des deux sous-onglets", async () => {
-    const r = await changerRole(AUTRE, TRANSPORT, null);
-    expect(r).toEqual({ ok: true, message: "Accès retiré sur tout Transport." });
-    expect(journal).toContain(`acces_onglets.in(["onglet_id",["${POIDS_LOURD}","${POIDS_LEGER}"]])`);
+  it("retirer l'accès à une section ne touche qu'à cette section", async () => {
+    const r = await changerRole(AUTRE, PROJETS, null);
+    expect(r).toEqual({ ok: true, message: "Projets parallèles : accès retiré." });
+    expect(journal).toContain(`acces_sections.eq(["profil_id","${AUTRE}"])`);
+    expect(journal).toContain(`acces_sections.eq(["section_id","${PROJETS}"])`);
   });
 
-  it("un sous-onglet se règle seul", async () => {
-    const r = await changerRole(AUTRE, POIDS_LEGER, "employe");
-    expect(r).toEqual({ ok: true, message: "Désormais employé." });
-    expect(journal.some((l) => l.startsWith("acces_onglets.upsert") && l.includes(POIDS_LEGER) && !l.includes(POIDS_LOURD))).toBe(true);
-  });
-
-  it("un onglet inconnu est refusé", async () => {
-    const r = await changerRole(AUTRE, "b0000000-0000-4000-8000-0000000000ff", "employe");
-    expect(r).toEqual({ ok: false, erreur: "Onglet inconnu." });
-    expect(journal.filter((l) => l.startsWith("acces_onglets"))).toEqual([]);
-  });
-
-  it("invitation avec l'accès « Transport » : accès créés sur les deux sous-onglets", async () => {
-    const r = await inviter({ email: "a@b.fr", nom: "", acces: [{ ongletId: TRANSPORT, role: "employe" }] });
-    expect(r.ok).toBe(true);
-    const insertion = journal.find((l) => l.startsWith("acces_onglets.insert"));
-    expect(insertion).toContain(POIDS_LOURD);
-    expect(insertion).toContain(POIDS_LEGER);
-    expect(insertion).not.toContain(TRANSPORT);
+  it("une section inconnue est refusée", async () => {
+    const r = await changerRole(AUTRE, INCONNUE, "employe");
+    expect(r).toEqual({ ok: false, erreur: "Section inconnue." });
+    expect(journal.filter((l) => l.startsWith("acces_sections"))).toEqual([]);
   });
 
   it("désactivation : profil marqué inactif ET connexion bloquée", async () => {

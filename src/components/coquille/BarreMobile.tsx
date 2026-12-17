@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarDays, House, Users } from "lucide-react";
+import { CalendarDays, House, Layers3, Users } from "lucide-react";
 import { clsx } from "clsx";
 import { useContexte } from "@/components/fournisseurs/FournisseurContexte";
 import { estActif, liensNavigation } from "./liens";
@@ -25,14 +25,14 @@ export function BarreMobile({ actionFlottante }: { actionFlottante?: React.React
         <div className="flex h-[4.25rem] items-stretch overflow-x-auto px-2">
           {liens.map((lien) => {
             const actif = estActif(chemin, lien.href);
-            const Icone = lien.type === "accueil" ? House : lien.type === "admin" ? Users : CalendarDays;
+            const Icone = lien.type === "accueil" ? House : lien.type === "admin" ? Users : lien.type === "global" ? Layers3 : CalendarDays;
             return (
               <Link
                 key={lien.href}
                 href={lien.href}
                 aria-current={actif ? "page" : undefined}
                 className={clsx(
-                  "relative flex min-w-[4.5rem] flex-1 flex-col items-center justify-center gap-1 text-[0.68rem] font-medium tracking-wide transition-colors",
+                  "relative flex min-w-[3.9rem] flex-1 flex-col items-center justify-center gap-1 text-[0.68rem] font-medium tracking-wide transition-colors",
                   actif ? "text-white" : "text-cendre",
                 )}
               >
@@ -42,7 +42,7 @@ export function BarreMobile({ actionFlottante }: { actionFlottante?: React.React
                     <span className="absolute -right-1 -top-0.5 size-2 rounded-full ring-2 ring-black" style={{ background: lien.teinte }} />
                   )}
                 </span>
-                <span className="max-w-[5.5rem] truncate">{lien.libelle}</span>
+                <span className="max-w-[5.5rem] truncate">{lien.court}</span>
                 <span
                   className={clsx(
                     "absolute top-0 h-0.5 rounded-full bg-white transition-all duration-500 ease-[var(--ease-doux)]",

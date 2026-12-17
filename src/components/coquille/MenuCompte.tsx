@@ -7,7 +7,6 @@ import { useContexte } from "@/components/fournisseurs/FournisseurContexte";
 import { Avatar } from "@/components/ui/Avatar";
 import { ROLES, nomAffiche } from "@/lib/domaine/libelles";
 import { Credit } from "@/components/marque/RaynStudio";
-import { nomComplet, ongletsFinaux } from "@/lib/domaine/onglets";
 
 export function MenuCompte() {
   const ctx = useContexte();
@@ -28,8 +27,8 @@ export function MenuCompte() {
   }, [ouvert]);
 
   const roles = ctx.moi.est_admin
-    ? [{ onglet: "Tous les onglets", role: "Administrateur" }]
-    : ongletsFinaux(ctx.onglets).map((o) => ({ onglet: nomComplet(ctx.onglets, o), role: ctx.mesRoles[o.id] ? ROLES[ctx.mesRoles[o.id]] : "—" }));
+    ? [{ id: "admin", section: "Toutes les sections", couleur: null, role: "Administrateur" }]
+    : ctx.sections.map((s) => ({ id: s.id, section: s.nom, couleur: s.couleur, role: ctx.mesRoles[s.id] ? ROLES[ctx.mesRoles[s.id]] : "—" }));
 
   return (
     <div ref={ref} className="relative">
@@ -57,11 +56,15 @@ export function MenuCompte() {
           </div>
           <div className="mx-1 mb-2 space-y-1 rounded-2xl bg-white/[0.03] p-3">
             {roles.map((r) => (
-              <div key={r.onglet} className="flex justify-between gap-3 text-xs">
-                <span className="text-cendre">{r.onglet}</span>
+              <div key={r.id} className="flex justify-between gap-3 text-xs">
+                <span className="inline-flex items-center gap-2 text-cendre">
+                  {r.couleur && <span className="size-1.5 rounded-full" style={{ background: r.couleur }} />}
+                  {r.section}
+                </span>
                 <span className="text-brume">{r.role}</span>
               </div>
             ))}
+            {!roles.length && <p className="text-xs text-cendre">Aucune section pour le moment.</p>}
           </div>
           <Link
             href="/profil"

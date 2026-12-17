@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, use, useEffect, useMemo, useRef, useState } from "react";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { clsx } from "clsx";
 import { CalendarClock, Car, Check, ExternalLink, MapPin, Navigation, Trash2, UserRound, X, Zap } from "lucide-react";
 import { useContexte } from "@/components/fournisseurs/FournisseurContexte";
@@ -9,7 +9,7 @@ import { useNotifications } from "@/components/fournisseurs/Notifications";
 import { Avatar } from "@/components/ui/Avatar";
 import { Rotor } from "@/components/ui/Chargement";
 import { EnTetePanneau, Panneau } from "@/components/ui/Panneau";
-import { BadgeManquee, BadgeUrgent, PastilleStatut, PuceOrigine } from "./Marqueurs";
+import { BadgeManquee, BadgeUrgent, MarqueurEmploye, PastilleStatut } from "./Marqueurs";
 import { SelecteurStatut } from "./SelecteurStatut";
 import { changerStatut, creerTache, modifierTache, supprimerTache } from "@/lib/domaine/mutations";
 import { estManquee } from "@/lib/domaine/requetes";
@@ -18,21 +18,20 @@ import { libelleStatut, nomAffiche, ORIGINES, ROLES } from "@/lib/domaine/libell
 import {
   assignablesDans,
   estEncadrement,
-  ongletParDefaut,
-  ongletsCreables,
-  ongletsEncadres,
+  sectionParDefaut,
+  sectionsCreables,
+  sectionsEncadrees,
   peutChangerStatut,
   peutModifierEntierement,
   peutSupprimer,
 } from "@/lib/domaine/regles";
-import { nomComplet, teinteOnglet } from "@/lib/domaine/onglets";
 import type { Contexte, SaisieTache, Statut, Tache } from "@/lib/domaine/types";
 
 /* ------------------------------------------------------------------ */
 /* API publique : creer() / ouvrir()                                   */
 /* ------------------------------------------------------------------ */
 
-type OptionsCreation = { ongletId?: string; debut?: string; fin?: string | null };
+type OptionsCreation = { sectionId?: string; debut?: string; fin?: string | null };
 type Ouverture = { mode: "creation"; options: OptionsCreation; cle: number } | { mode: "edition"; tache: Tache; cle: number };
 
 type Api = {
@@ -95,7 +94,7 @@ function PanneauTache({ ouverture, fermer }: { ouverture: Ouverture; fermer: () 
 /* ------------------------------------------------------------------ */
 
 type Valeurs = {
-  ongletId: string;
+  sectionId: string;
   titre: string;
   date: string;
   heureDebut: string;
@@ -116,13 +115,13 @@ function prochainCreneau() {
   return arrondi.set({ second: 0, millisecond: 0 });
 }
 
-function valeursInitiales(ouverture: Ouverture, ctx: Contexte, ongletCourant: string | null): Valeurs {
+function valeursInitiales(ouverture: Ouverture, ctx: Contexte, sectionCourante: string | null): Valeurs {
   if (ouverture.mode === "edition") {
     const t = ouverture.tache;
     const d = versChamps(t.debut);
     const f = t.fin ? versChamps(t.fin) : { date: d.date, heure: versParis(t.debut).plus({ hours: 1 }).toFormat("HH:mm") };
     return {
-      ongletId: t.onglet_id,
+      sectionId: t.section_id,
       titre: t.titre,
       date: d.date,
       heureDebut: d.heure,
@@ -138,14 +137,14 @@ function valeursInitiales(ouverture: Ouverture, ctx: Contexte, ongletCourant: st
     };
   }
 
-  const creables = ongletsCreables(ctx);
-  const ongletId =
-    [ouverture.options.ongletId, ongletCourant].find((id) => id && creables.some((o) => o.id === id)) ?? creables[0]?.id ?? "";
+  const creables = sectionsCreables(ctx);
+  const sectionId =
+    [ouverture.options.sectionId, sectionCourante].find((id) => id && creables.some((s) => s.id === id)) ?? creables[0]?.id ?? "";
   const debut = ouverture.options.debut ? versParis(ouverture.options.debut) : prochainCreneau();
   const fin = ouverture.options.fin ? versParis(ouverture.options.fin) : null;
   const finParDefaut = fin ?? debut.plus({ hours: 1 });
   return {
-    ongletId,
+    sectionId,
     titre: "",
     date: debut.toFormat("yyyy-LL-dd"),
     heureDebut: debut.toFormat("HH:mm"),
@@ -158,7 +157,7 @@ function valeursInitiales(ouverture: Ouverture, ctx: Contexte, ongletCourant: st
     statut: "a_faire",
     urgente: false,
     // Un employé crée d'abord pour lui-même ; l'encadrement choisit.
-    assigneeId: ongletId && !estEncadrement(ctx, ongletId) ? ctx.moi.id : "",
+    assigneeId: sectionId && !estEncadrement(ctx, sectionId) ? ctx.moi.id : "",
   };
 }
 
@@ -177,14 +176,10 @@ function Formulaire({
 }) {
   const { notifier } = useNotifications();
   const chemin = usePathname();
-  const parametres = useSearchParams();
-  const sous = parametres.get("sous");
-  const ongletCourant = useMemo(
-    () => ongletParDefaut(ctx, chemin.match(/^\/onglet\/([^/]+)/)?.[1] ?? null, sous),
-    [chemin, sous, ctx],
-  );
+  // Section proposée : celle du calendrier ouvert (/section/<slug>), sinon la première où je peux créer.
+  const sectionCourante = useMemo(() => sectionParDefaut(ctx, chemin.match(/^\/section\/([^/]+)/)?.[1] ?? null), [chemin, ctx]);
 
-  const initiales = useMemo(() => valeursInitiales(ouverture, ctx, ongletCourant), [ouverture, ctx, ongletCourant]);
+  const initiales = useMemo(() => valeursInitiales(ouverture, ctx, sectionCourante), [ouverture, ctx, sectionCourante]);
   const [v, setV] = useState<Valeurs>(initiales);
   const [erreur, setErreur] = useState<string | null>(null);
   const [envoi, setEnvoi] = useState(false);
@@ -206,22 +201,22 @@ function Formulaire({
     setV((p) => ({ ...p, [cle]: valeur }));
   };
 
-  // Onglets proposés : à la création, ceux où je peux créer ; en modification,
-  // l'encadrement peut déplacer une tâche vers un autre onglet qu'il encadre.
-  const ongletsProposes = creation
-    ? ongletsCreables(ctx)
-    : estEncadrement(ctx, v.ongletId) || estEncadrement(ctx, initiales.ongletId)
-      ? ongletsEncadres(ctx)
-      : ctx.onglets.filter((o) => o.id === v.ongletId);
+  // Sections proposées : à la création, celles où je peux créer ; en modification,
+  // l'encadrement peut déplacer une tâche vers une autre section qu'il encadre.
+  const sectionsProposees = creation
+    ? sectionsCreables(ctx)
+    : estEncadrement(ctx, v.sectionId) || estEncadrement(ctx, initiales.sectionId)
+      ? sectionsEncadrees(ctx)
+      : ctx.sections.filter((s) => s.id === v.sectionId);
 
-  const assignables = v.ongletId ? assignablesDans(ctx, v.ongletId) : [];
-  const encadrement = v.ongletId ? estEncadrement(ctx, v.ongletId) : false;
+  const assignables = v.sectionId ? assignablesDans(ctx, v.sectionId) : [];
+  const encadrement = v.sectionId ? estEncadrement(ctx, v.sectionId) : false;
 
-  const changerOnglet = (id: string) => {
+  const changerSection = (id: string) => {
     setErreur(null);
     setV((p) => {
       const dispo = assignablesDans(ctx, id).some((x) => x.id === p.assigneeId);
-      return { ...p, ongletId: id, assigneeId: dispo ? p.assigneeId : estEncadrement(ctx, id) ? "" : ctx.moi.id };
+      return { ...p, sectionId: id, assigneeId: dispo ? p.assigneeId : estEncadrement(ctx, id) ? "" : ctx.moi.id };
     });
   };
 
@@ -239,7 +234,7 @@ function Formulaire({
       refTitre.current?.focus();
       return;
     }
-    if (!v.ongletId) return setErreur("Choisissez un onglet.");
+    if (!v.sectionId) return setErreur("Choisissez une section.");
     const debut = depuisChamps(v.date, v.heureDebut);
     if (!debut) return setErreur("La date ou l'heure de début n'est pas valide.");
     let fin: string | null = null;
@@ -250,7 +245,7 @@ function Formulaire({
     }
 
     const saisie: SaisieTache = {
-      onglet_id: v.ongletId,
+      section_id: v.sectionId,
       titre,
       debut,
       fin,
@@ -282,8 +277,8 @@ function Formulaire({
     fermer(true);
   }
 
-  const ongletChoisi = ctx.onglets.find((o) => o.id === v.ongletId);
-  const nomOnglet = nomComplet(ctx.onglets, ongletChoisi);
+  const sectionChoisie = ctx.sections.find((s) => s.id === v.sectionId);
+  const nomSection = sectionChoisie?.nom ?? "";
   const manquee = tache ? estManquee({ debut: tache.debut, statut: v.statut }) : false;
 
   return (
@@ -296,8 +291,8 @@ function Formulaire({
       noValidate
     >
       <EnTetePanneau
-        surtitre={creation ? `Nouvelle tâche${nomOnglet ? ` · ${nomOnglet}` : ""}` : nomOnglet}
-        teinte={teinteOnglet(ctx.onglets, ongletChoisi)}
+        surtitre={creation ? `Nouvelle tâche${nomSection ? ` · ${nomSection}` : ""}` : nomSection}
+        teinte={sectionChoisie?.couleur}
         fermer={() => fermer()}
       >
         {v.urgente && <BadgeUrgent />}
@@ -323,34 +318,35 @@ function Formulaire({
           className="field-sizing-content mt-1 w-full resize-none bg-transparent text-[clamp(1.75rem,4.2vw,2.4rem)] font-light leading-[1.1] tracking-[-0.02em] text-white placeholder:text-[#4a4a52] focus:outline-none"
         />
 
-        {/* Onglet */}
-        {ongletsProposes.length > 1 && (
-          <Section libelle="Onglet">
+        {/* Section */}
+        {sectionsProposees.length > 1 && (
+          <Rubrique libelle="Section">
             <div className="flex flex-wrap gap-2">
-              {ongletsProposes.map((o) => {
-                const actif = o.id === v.ongletId;
+              {sectionsProposees.map((s) => {
+                const actif = s.id === v.sectionId;
                 return (
                   <button
-                    key={o.id}
+                    key={s.id}
                     type="button"
-                    onClick={() => changerOnglet(o.id)}
+                    onClick={() => changerSection(s.id)}
                     aria-pressed={actif}
                     className={clsx(
                       "inline-flex min-h-10 items-center gap-2 rounded-full border px-4 text-sm transition-all duration-300",
-                      actif ? "border-white/80 bg-white text-black" : "border-white/10 text-brume hover:border-white/25 hover:text-white",
+                      actif ? "text-white" : "border-white/10 text-brume hover:border-white/25 hover:text-white",
                     )}
+                    style={actif ? { borderColor: s.couleur, background: `${s.couleur}2e` } : undefined}
                   >
-                    <span className="size-2 rounded-full" style={{ background: teinteOnglet(ctx.onglets, o) }} />
-                    {nomComplet(ctx.onglets, o)}
+                    <span className="size-2 rounded-full" style={{ background: s.couleur }} />
+                    {s.nom}
                   </button>
                 );
               })}
             </div>
-          </Section>
+          </Rubrique>
         )}
 
         {/* Quand */}
-        <Section libelle="Quand" icone={<CalendarClock className="size-3.5" />}>
+        <Rubrique libelle="Quand" icone={<CalendarClock className="size-3.5" />}>
           <div className="grid grid-cols-[1fr_auto] gap-2">
             <input type="date" required aria-label="Date de début" value={v.date} onChange={(e) => changerDate(e.target.value)} className="champ" />
             <input
@@ -391,7 +387,7 @@ function Formulaire({
               + Ajouter une heure de fin
             </button>
           )}
-        </Section>
+        </Rubrique>
 
         {/* Urgence */}
         <button
@@ -427,16 +423,16 @@ function Formulaire({
         </button>
 
         {/* Statut */}
-        <Section libelle="Statut">
+        <Rubrique libelle="Statut">
           <SelecteurStatut valeur={v.statut} onChange={(s) => maj("statut", s)} />
-        </Section>
+        </Rubrique>
 
         {/* Assignation */}
-        <Section libelle="Assignée à" icone={<UserRound className="size-3.5" />}>
+        <Rubrique libelle="Assignée à" icone={<UserRound className="size-3.5" />}>
           <div className="flex flex-wrap gap-2">
             <PastillePersonne actif={v.assigneeId === ""} onClick={() => maj("assigneeId", "")} personne={null} libelle="Personne" />
             {assignables.map((p) => {
-              const acces = ctx.acces.find((a) => a.profil_id === p.id && a.onglet_id === v.ongletId);
+              const acces = ctx.acces.find((a) => a.profil_id === p.id && a.section_id === v.sectionId);
               return (
                 <PastillePersonne
                   key={p.id}
@@ -452,10 +448,10 @@ function Formulaire({
           {!encadrement && (
             <p className="mt-2 text-xs text-cendre">Vous pouvez créer des tâches pour vous-même. Votre responsable peut les réassigner.</p>
           )}
-        </Section>
+        </Rubrique>
 
         {/* Détails */}
-        <Section libelle="Détails">
+        <Rubrique libelle="Détails">
           <div className="grid gap-2 sm:grid-cols-2">
             <ChampIcone icone={<Car className="size-4" />} libelle="Véhicule" valeur={v.vehicule} onChange={(x) => maj("vehicule", x)} placeholder="Véhicule (ex. Camion 2)" />
             <ChampIcone icone={<UserRound className="size-4" />} libelle="Client" valeur={v.client} onChange={(x) => maj("client", x)} placeholder="Client" />
@@ -464,7 +460,7 @@ function Formulaire({
             <ChampIcone icone={<MapPin className="size-4" />} libelle="Adresse" valeur={v.adresse} onChange={(x) => maj("adresse", x)} placeholder="Adresse" />
             {v.adresse.trim() && <LienItineraire adresse={v.adresse} className="mt-2" />}
           </div>
-        </Section>
+        </Rubrique>
 
         {tache && <MetaTache tache={tache} />}
 
@@ -532,7 +528,7 @@ function Lecture({
   const [erreur, setErreur] = useState<string | null>(null);
   const [confirme, setConfirme] = useState<string | null>(null);
   const statutModifiable = peutChangerStatut(ctx, tache);
-  const ongletTache = ctx.onglets.find((o) => o.id === tache.onglet_id);
+  const sectionTache = ctx.sections.find((s) => s.id === tache.section_id);
   const manquee = estManquee(tache);
 
   async function choisir(s: Statut) {
@@ -556,8 +552,8 @@ function Lecture({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <EnTetePanneau
-        surtitre={ongletTache ? nomComplet(ctx.onglets, ongletTache) : (tache.onglet?.nom ?? "")}
-        teinte={teinteOnglet(ctx.onglets, ongletTache)}
+        surtitre={sectionTache?.nom ?? tache.section?.nom ?? ""}
+        teinte={sectionTache?.couleur ?? tache.section?.couleur}
         fermer={fermer}
       >
         {tache.urgente && <BadgeUrgent />}
@@ -584,7 +580,7 @@ function Lecture({
         </div>
         <p className="ml-8 text-sm text-cendre">{jourLong(tache.debut)}</p>
 
-        <Section libelle={statutModifiable ? "Où en êtes-vous ?" : "Statut"}>
+        <Rubrique libelle={statutModifiable ? "Où en êtes-vous ?" : "Statut"}>
           {statutModifiable ? (
             <SelecteurStatut valeur={tache.statut} onChange={choisir} disabled={envoi !== null} />
           ) : (
@@ -601,10 +597,10 @@ function Lecture({
               {confirme}
             </p>
           )}
-        </Section>
+        </Rubrique>
 
         {(tache.vehicule || tache.client || tache.adresse) && (
-          <Section libelle="Détails">
+          <Rubrique libelle="Détails">
             <dl className="divide-y divide-white/[0.06] rounded-[18px] border border-white/[0.07] bg-white/[0.02]">
               {tache.vehicule && <LigneDetail icone={<Car className="size-4" />} libelle="Véhicule" valeur={tache.vehicule} />}
               {tache.client && <LigneDetail icone={<UserRound className="size-4" />} libelle="Client" valeur={tache.client} />}
@@ -614,15 +610,15 @@ function Lecture({
                 </LigneDetail>
               )}
             </dl>
-          </Section>
+          </Rubrique>
         )}
 
-        <Section libelle="Assignée à">
+        <Rubrique libelle="Assignée à">
           <div className="flex items-center gap-3">
             <Avatar personne={tache.assignee} />
             <span className="text-[0.95rem]">{tache.assignee ? (tache.assignee.id === ctx.moi.id ? "Vous" : nomAffiche(tache.assignee)) : "Personne"}</span>
           </div>
-        </Section>
+        </Rubrique>
 
         <MetaTache tache={tache} />
 
@@ -640,7 +636,7 @@ function Lecture({
 /* Petits éléments                                                     */
 /* ------------------------------------------------------------------ */
 
-function Section({ libelle, icone, children }: { libelle: string; icone?: React.ReactNode; children: React.ReactNode }) {
+function Rubrique({ libelle, icone, children }: { libelle: string; icone?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className="mt-6">
       <h3 className="etiquette mb-2.5 flex items-center gap-1.5 text-[0.68rem] text-cendre">
@@ -737,8 +733,12 @@ export function LienItineraire({ adresse, className }: { adresse: string; classN
 function MetaTache({ tache }: { tache: Tache }) {
   return (
     <div className="mt-8 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-cendre">
-      <span className="inline-flex items-center gap-2">
-        <PuceOrigine origine={tache.origine} />
+      <span className={clsx("inline-flex items-center gap-2", tache.origine === "employe" && "text-brume")}>
+        {tache.origine === "employe" ? (
+          <MarqueurEmploye taille="sm" />
+        ) : (
+          <span className="size-1.5 rounded-full bg-cendre" aria-hidden="true" />
+        )}
         {ORIGINES[tache.origine].legende}
       </span>
       <span aria-hidden="true">·</span>

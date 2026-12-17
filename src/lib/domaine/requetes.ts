@@ -20,8 +20,8 @@ export type FiltresCalendrier = {
 
 export async function tachesPeriode(
   supabase: Client,
-  /** Un ou plusieurs onglets finaux (ex. Poids lourd + Poids léger pour la vue Transport). */
-  ongletIds: string[],
+  /** Une section, ou plusieurs pour le calendrier Global. */
+  sectionIds: string[],
   debut: Date,
   fin: Date,
   filtres: FiltresCalendrier,
@@ -32,7 +32,7 @@ export async function tachesPeriode(
   let requete = supabase
     .from("taches")
     .select(SELECTION_TACHE)
-    .in("onglet_id", ongletIds)
+    .in("section_id", sectionIds)
     .gte("debut", depuis)
     .lt("debut", fin.toISOString())
     .order("debut");

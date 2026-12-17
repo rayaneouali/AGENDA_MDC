@@ -37,37 +37,80 @@
 }
 
 /* ---- Évènements ------------------------------------------------------------ */
+/*
+ * Code visuel, un « canal » par information :
+ *   couleur        = la SECTION (fond teinté + barre à gauche), variables --evt-c / --evt-rgb
+ *                    posées par section (classe evt-sec-<slug>, couleurs lues en base) ;
+ *   pointillés + icône = créée par un employé ;
+ *   badge rouge + halo = urgente (le rouge n'est jamais une couleur de section) ;
+ *   hachures + badge   = manquée ;
+ *   grisée et barrée   = terminée / annulée.
+ */
 
 .calendrier .evt {
+  --evt-c: #8052ff;
+  --evt-rgb: 128 82 255;
   transition: transform 0.25s var(--ease-ressort), box-shadow 0.25s, filter 0.2s;
   cursor: pointer;
 }
-.calendrier .evt:hover { filter: brightness(1.08); }
+.calendrier .evt:hover { filter: brightness(1.12); }
 
-/* Vues Jour / Semaine : blocs pleins, légère profondeur */
+/* Vues Jour / Semaine : bloc teinté de la couleur de la section, barre pleine à gauche */
 .calendrier .fc-timegrid .evt,
 .calendrier [class*="timegrid"] .evt {
   border-radius: 10px;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 6px 18px -10px rgb(0 0 0 / 0.9);
+  box-shadow: inset 3px 0 0 var(--evt-c), inset 0 1px 0 rgb(255 255 255 / 0.1), 0 6px 18px -10px rgb(0 0 0 / 0.9);
 }
 
-.calendrier .evt-employe { --evt-lueur: 255 184 41; }
-.calendrier .evt-encadrement { --evt-lueur: 128 82 255; }
+/* Vue Mois : une seule pastille, celle de la couleur de la section
+   (la pastille d'origine de FullCalendar est masquée, la barre de gauche aussi). */
+.calendrier .evt:has(.evt-mois) { container-type: inline-size; }
+.calendrier .evt:has(.evt-mois) > div:first-child:empty { display: none; }
+.calendrier .evt:has(.evt-mois):not(.evt-urgente) { box-shadow: none !important; }
+.calendrier .evt-mois::before {
+  content: "";
+  width: 0.45rem;
+  height: 0.45rem;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  background: var(--evt-c);
+}
+.calendrier .evt-terminee .evt-mois::before,
+.calendrier .evt-annulee .evt-mois::before { background: #4a4a52; }
 
-/* Urgente : liseré corail + halo */
+/* Créée par un employé : bordure en pointillés (ne dépend pas de la couleur) + icône */
+.calendrier .evt-employe:not(.evt-terminee):not(.evt-annulee) {
+  outline: 1.5px dashed rgb(255 255 255 / 0.7);
+  outline-offset: -2px;
+}
+.calendrier .evt-icone-employe {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 9999px;
+  border: 1px dashed currentColor;
+  opacity: 0.9;
+}
+
+/* Urgente : halo rouge autour de la tâche (la barre de la section reste) */
 .calendrier .evt-urgente {
-  box-shadow: inset 3px 0 0 #ff4d5e, 0 0 0 1px rgb(255 77 94 / 0.55), 0 8px 24px -10px rgb(255 77 94 / 0.7) !important;
+  box-shadow: inset 3px 0 0 var(--evt-c), 0 0 0 1.5px rgb(255 77 94 / 0.85), 0 8px 24px -8px rgb(255 77 94 / 0.75) !important;
+}
+.calendrier .evt-urgente:has(.evt-mois) {
+  box-shadow: 0 0 0 1.5px rgb(255 77 94 / 0.85), 0 6px 18px -8px rgb(255 77 94 / 0.7) !important;
 }
 
-/* Manquée : contour pointillé corail */
-.calendrier .evt-manquee:not(.evt-urgente) {
-  outline: 1.5px dashed rgb(255 77 94 / 0.75);
-  outline-offset: -1.5px;
+/* Manquée : hachures rouges discrètes sur le fond */
+.calendrier .evt-manquee {
+  background-image: repeating-linear-gradient(135deg, rgb(255 77 94 / 0.16) 0 5px, transparent 5px 11px);
 }
 
 /* Terminée / annulée : grisée */
 .calendrier .evt-terminee,
-.calendrier .evt-annulee { box-shadow: none !important; }
+.calendrier .evt-annulee { box-shadow: inset 3px 0 0 rgb(255 255 255 / 0.12) !important; }
 .calendrier .evt-annulee { opacity: 0.6; }
 
 .calendrier .evt-badge-urgent,
@@ -84,9 +127,19 @@
   text-transform: uppercase;
 }
 .calendrier .evt-badge-urgent { background: #ff4d5e; color: #fff; }
-.calendrier .evt-badge-manquee { border: 1px solid rgb(255 77 94 / 0.6); color: #ff8f9a; background: rgb(0 0 0 / 0.25); }
+/* Vue Mois : badge « URGENT » compact ; dans une case trop étroite (téléphone),
+   il devient une pastille rouge (le halo rouge autour de la tâche reste). */
+.calendrier .evt-badge-mini { padding: 0 0.3rem; font-size: 0.5rem; line-height: 0.85rem; letter-spacing: 0.06em; }
+@container (max-width: 9rem) {
+  .calendrier .evt-badge-mini { width: 0.5rem; height: 0.5rem; padding: 0; font-size: 0; box-shadow: 0 0 0 2px rgb(255 77 94 / 0.25); }
+}
+/* Case minuscule (mois sur téléphone) : l'heure laisse la place au début du titre. */
+@container (max-width: 4.5rem) {
+  .calendrier .evt-mois .evt-heure { display: none; }
+}
+.calendrier .evt-badge-manquee { border: 1px solid rgb(255 77 94 / 0.6); color: #ff8f9a; background: rgb(0 0 0 / 0.35); }
 
-/* Catégorie (sous-onglet) dans la vue combinée : « Poids lourd », « Poids léger »… */
+/* Section d'une tâche dans le calendrier Global (vue Liste) */
 .calendrier .evt-categorie {
   display: inline-flex;
   align-items: center;
@@ -103,31 +156,15 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  background: rgb(0 0 0 / 0.32);
-  color: #fff;
+  background: rgb(255 255 255 / 0.05);
+  border: 1px solid rgb(255 255 255 / 0.1);
+  color: #c9c9d1;
 }
-.calendrier .evt-liste .evt-categorie { background: rgb(255 255 255 / 0.05); border: 1px solid rgb(255 255 255 / 0.1); color: #c9c9d1; }
-.calendrier .evt-categorie > i,
-.calendrier .evt-point-categorie {
+.calendrier .evt-categorie > i {
   width: 0.42rem;
   height: 0.42rem;
   flex-shrink: 0;
   border-radius: 9999px;
-  box-shadow: 0 0 0 1.5px rgb(0 0 0 / 0.35);
-}
-
-/* Sur téléphone, la vue Mois est trop étroite : la catégorie se lit avec le filtre. */
-@media (max-width: 767px) {
-  .calendrier .evt-mois .evt-point-categorie { display: none; }
-}
-
-.calendrier .evt-point-urgent {
-  width: 0.45rem;
-  height: 0.45rem;
-  flex-shrink: 0;
-  border-radius: 9999px;
-  background: #ff4d5e;
-  box-shadow: 0 0 0 2px rgb(255 77 94 / 0.25);
 }
 
 /* ---- Indicateur « maintenant » ------------------------------------------------ */

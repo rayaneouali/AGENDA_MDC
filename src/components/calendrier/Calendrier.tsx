@@ -12,7 +12,7 @@ import "@fullcalendar/react/skeleton.css";
 import "@fullcalendar/react/themes/forma/theme.css";
 import "./calendrier.css";
 import { clsx } from "clsx";
-import { ChevronLeft, ChevronRight, EyeOff, Filter } from "lucide-react";
+import { ChevronLeft, ChevronRight, Eye, EyeOff, Filter, UserRound } from "lucide-react";
 import { useContexte } from "@/components/fournisseurs/FournisseurContexte";
 import { useNotifications } from "@/components/fournisseurs/Notifications";
 import { useEditeurTache } from "@/components/taches/EditeurTache";
@@ -24,9 +24,9 @@ import { tachesPeriode, estManquee, type FiltresCalendrier } from "@/lib/domaine
 import { modifierTache } from "@/lib/domaine/mutations";
 import { FUSEAU, jourCourt, versParis } from "@/lib/domaine/dates";
 import { nomAffiche, ORIGINES } from "@/lib/domaine/libelles";
-import { assignablesDans, estEncadrement, peutCreerDans, peutModifierEntierement } from "@/lib/domaine/regles";
-import { teinteOnglet } from "@/lib/domaine/onglets";
-import type { Onglet, PersonneResume, Tache } from "@/lib/domaine/types";
+import { assignablesDans, estEncadrement, peutCreerDans, peutModifierEntierement, sectionParDefaut } from "@/lib/domaine/regles";
+import { canauxRgb, couleurSection, melangerAvecFond } from "@/lib/domaine/sections";
+import type { PersonneResume, Section, Tache } from "@/lib/domaine/types";
 
 type Vue = "timeGridDay" | "timeGridWeek" | "dayGridMonth" | "listWeek";
 
@@ -92,22 +92,28 @@ function titrePeriode(vue: Vue, debut: Date, finExclue: Date, court = false) {
   return `${d.toFormat("d LLL yyyy")} – ${f.toFormat("d LLL yyyy")}`;
 }
 
-/** Le nom et la couleur du sous-onglet d'une tâche, dans la vue combinée. */
-type Categorie = { nom: string; teinte?: string };
+/** Le nom et la couleur de la section d'une tâche, affichés dans le calendrier Global. */
+type Categorie = { nom: string; teinte: string };
 
-/** Transforme une tâche en évènement FullCalendar. */
+/**
+ * Transforme une tâche en évènement FullCalendar.
+ * Code visuel : couleur = section (fond teinté + barre à gauche) ; pointillés +
+ * icône = créée par un employé ; badge rouge = urgente ; hachures = manquée.
+ */
 function versEvenement(t: Tache, modifiable: boolean): EventInput {
   const close = t.statut === "terminee" || t.statut === "annulee";
+  const couleur = couleurSection(t.section);
   return {
     id: t.id,
     title: t.titre,
     start: t.debut,
     end: t.fin ?? undefined,
     editable: modifiable,
-    color: close ? "#26262c" : ORIGINES[t.origine].hex,
-    contrastColor: close ? "#8a8a92" : t.origine === "employe" ? "#1a1200" : "#ffffff",
+    color: close ? "#1c1c21" : melangerAvecFond(couleur),
+    contrastColor: close ? "#8a8a92" : "#ffffff",
     class: clsx(
       "evt",
+      t.section && `evt-sec-${t.section.slug}`,
       `evt-${t.origine}`,
       `evt-${t.statut}`,
       t.urgente && !close && "evt-urgente",
@@ -117,40 +123,52 @@ function versEvenement(t: Tache, modifiable: boolean): EventInput {
   };
 }
 
+/** Variables CSS de chaque section (couleur de la barre, des pointillés…), lues en base. */
+function stylesSections(sections: Pick<Section, "slug" | "couleur">[]) {
+  return sections
+    .map((s) => `.calendrier .evt-sec-${s.slug}{--evt-c:${s.couleur};--evt-rgb:${canauxRgb(s.couleur)}}`)
+    .join("");
+}
+
+const CLE_MASQUEES = "masquer";
+
 type Props = {
-  /** Les onglets finaux affichés : [Rack], ou [Poids lourd, Poids léger] pour Transport. */
-  onglets: Onglet[];
-  /** Vue combinée d'un onglet qui a des sous-onglets : chaque tâche affiche sa catégorie. */
-  categories: boolean;
-  /** Sous-onglet présélectionné (slug), par exemple depuis /onglet/transport?sous=poids-lourd. */
-  sousInitial: string | null;
+  /** Les sections affichées : une seule, ou toutes celles que je vois pour le calendrier Global. */
+  sections: Section[];
+  /** Calendrier Global : légende cliquable pour afficher / masquer chaque section. */
+  global?: boolean;
+  /** Sections masquées au chargement (slugs), depuis l'adresse : /global?masquer=bureau. */
+  masqueesInitiales?: string[];
 };
 
-export function Calendrier({ onglets, categories, sousInitial }: Props) {
+export function Calendrier({ sections, global = false, masqueesInitiales = [] }: Props) {
   const ctx = useContexte();
   const { notifier } = useNotifications();
   const { creer, ouvrir } = useEditeurTache();
   const refCal = useRef<CalendarRef>(null);
 
-  // Filtre « Tout / Poids lourd / Poids léger » (gardé dans l'adresse pour un rechargement).
-  const [sous, setSous] = useState<string | null>(sousInitial);
-  const choisirSous = (slug: string | null) => {
-    setSous(slug);
+  // Calendrier Global : sections masquées (gardées dans l'adresse pour un rechargement).
+  const [masquees, setMasquees] = useState<string[]>(global ? masqueesInitiales : []);
+  const basculer = (slug: string) => {
+    const suivantes = masquees.includes(slug) ? masquees.filter((m) => m !== slug) : [...masquees, slug];
+    setMasquees(suivantes);
     const url = new URL(window.location.href);
-    if (slug) url.searchParams.set("sous", slug);
-    else url.searchParams.delete("sous");
+    if (suivantes.length) url.searchParams.set(CLE_MASQUEES, suivantes.join(","));
+    else url.searchParams.delete(CLE_MASQUEES);
     window.history.replaceState(null, "", url);
   };
-  const ongletsVus = useMemo(() => (sous ? onglets.filter((o) => o.slug === sous) : onglets), [onglets, sous]);
-  const cleOnglets = ongletsVus.map((o) => o.id).join(",");
-  const ongletCreation = ongletsVus.find((o) => peutCreerDans(ctx, o.id))?.id;
-  const encadrement = ongletsVus.some((o) => estEncadrement(ctx, o.id));
+  const sectionsVues = useMemo(() => sections.filter((s) => !masquees.includes(s.slug)), [sections, masquees]);
+  const cleSections = sectionsVues.map((s) => s.id).join(",");
+  const encadrement = sectionsVues.some((s) => estEncadrement(ctx, s.id));
+  // Nouvelle tâche depuis un créneau : la section affichée, ou (Global) la première visible où je peux créer.
+  const sectionCreation =
+    sectionsVues.find((s) => peutCreerDans(ctx, s.id))?.id ?? sectionParDefaut(ctx, sections[0]?.slug ?? null) ?? undefined;
 
-  const tousOnglets = ctx.onglets;
   const categoriesParId = useMemo(
-    () => (categories ? new Map<string, Categorie>(onglets.map((o) => [o.id, { nom: o.nom, teinte: teinteOnglet(tousOnglets, o) }])) : null),
-    [categories, onglets, tousOnglets],
+    () => (global ? new Map<string, Categorie>(sections.map((s) => [s.id, { nom: s.nom, teinte: s.couleur }])) : null),
+    [global, sections],
   );
+  const css = useMemo(() => stylesSections(ctx.sections), [ctx.sections]);
 
   const [vue, setVue] = useState<Vue>(vueInitiale);
   const [titre, setTitre] = useState("");
@@ -171,20 +189,21 @@ export function Calendrier({ onglets, categories, sousInitial }: Props) {
   // Source des évènements : les règles RLS ne renvoient que ce que je peux voir.
   const source = useCallback(
     async (info: EventSourceFuncInfo) => {
-      const taches = await tachesPeriode(supabaseNavigateur(), cleOnglets.split(","), info.start, info.end, filtres, ctx.moi.id);
+      if (!cleSections) return [];
+      const taches = await tachesPeriode(supabaseNavigateur(), cleSections.split(","), info.start, info.end, filtres, ctx.moi.id);
       return taches.map((t) => versEvenement(t, peutModifierEntierement(ctx, t)));
     },
-    [cleOnglets, filtres, ctx],
+    [cleSections, filtres, ctx],
   );
 
   useChangementsTaches(() => api()?.refetchEvents());
 
-  // Personnes assignables dans au moins un des onglets affichés (sans doublon).
+  // Personnes assignables dans au moins une des sections affichées (sans doublon).
   const assignables = useMemo(() => {
     const vus = new Map<string, PersonneResume>();
-    for (const o of ongletsVus) for (const p of assignablesDans(ctx, o.id)) vus.set(p.id, p);
+    for (const s of sectionsVues) for (const p of assignablesDans(ctx, s.id)) vus.set(p.id, p);
     return [...vus.values()];
-  }, [ctx, ongletsVus]);
+  }, [ctx, sectionsVues]);
   const nbFiltres = (filtres.portee === "mes" ? 1 : 0) + (filtres.assignee ? 1 : 0) + (filtres.masquerTerminees ? 1 : 0);
 
   async function deplacer(info: { event: { id: string; start: Date | null; end: Date | null; extendedProps: Record<string, unknown> }; revert: () => void }, verbe: string) {
@@ -207,7 +226,7 @@ export function Calendrier({ onglets, categories, sousInitial }: Props) {
   const contenu = useCallback(
     (arg: EventDisplayInfo) => {
       const t = arg.event.extendedProps.tache as Tache | undefined;
-      return <ContenuEvenement arg={arg} moiId={ctx.moi.id} categorie={t ? categoriesParId?.get(t.onglet_id) : undefined} />;
+      return <ContenuEvenement arg={arg} moiId={ctx.moi.id} categorie={t ? categoriesParId?.get(t.section_id) : undefined} />;
     },
     [ctx.moi.id, categoriesParId],
   );
@@ -216,28 +235,43 @@ export function Calendrier({ onglets, categories, sousInitial }: Props) {
 
   return (
     <div className="calendrier">
-      {/* Catégories : Tout / Poids lourd / Poids léger */}
-      {categories && onglets.length > 1 && (
-        <div role="tablist" aria-label="Catégorie" className="-mx-1 mb-3 flex gap-1.5 overflow-x-auto px-1 pb-1 md:mb-4">
-          {[null, ...onglets].map((o) => {
-            const actif = (o?.slug ?? null) === sous;
+      {/* Couleurs des sections (lues en base) pour la barre et les pointillés des tâches */}
+      <style>{css}</style>
+
+      {/* Calendrier Global : la légende des sections sert aussi de filtre (1 clic = afficher / masquer) */}
+      {global && (
+        <div className="-mx-1 mb-3 flex flex-wrap items-center gap-1.5 px-1 md:mb-4" role="group" aria-label="Sections affichées">
+          {sections.map((s) => {
+            const visible = !masquees.includes(s.slug);
             return (
               <button
-                key={o?.id ?? "tout"}
-                role="tab"
+                key={s.id}
                 type="button"
-                aria-selected={actif}
-                onClick={() => choisirSous(o?.slug ?? null)}
+                aria-pressed={visible}
+                onClick={() => basculer(s.slug)}
+                title={visible ? `Masquer ${s.nom}` : `Afficher ${s.nom}`}
                 className={clsx(
-                  "inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full border px-4 text-[0.85rem] transition-all duration-300",
-                  actif ? "border-white/80 bg-white font-medium text-black" : "border-white/10 text-brume hover:border-white/25 hover:text-white",
+                  "group inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full border px-4 text-[0.85rem] transition-all duration-300",
+                  visible ? "text-white" : "border-white/10 text-cendre hover:border-white/25 hover:text-white",
                 )}
+                style={visible ? { borderColor: `${s.couleur}99`, background: `${s.couleur}1f` } : undefined}
               >
-                {o && <span className="size-2 rounded-full" style={{ background: teinteOnglet(ctx.onglets, o) }} />}
-                {o ? o.nom : "Tout"}
+                <span
+                  className="size-2.5 rounded-full transition-all duration-300"
+                  style={{ background: visible ? s.couleur : "transparent", boxShadow: `inset 0 0 0 1.5px ${s.couleur}` }}
+                />
+                {s.nom}
+                {visible ? (
+                  <Eye className="size-3.5 opacity-50 transition group-hover:opacity-90" aria-hidden="true" />
+                ) : (
+                  <EyeOff className="size-3.5 opacity-60" aria-hidden="true" />
+                )}
               </button>
             );
           })}
+          {masquees.length === sections.length && (
+            <span className="px-2 text-xs text-cendre">Toutes les sections sont masquées : cliquez sur une section pour l&apos;afficher.</span>
+          )}
         </div>
       )}
 
@@ -415,9 +449,9 @@ export function Calendrier({ onglets, categories, sousInitial }: Props) {
               if (info.allDay) {
                 // Clic sur un jour (vue Mois) : on propose 8 h ce jour-là.
                 const jour = versParis(info.startStr.slice(0, 10)).set({ hour: 8 });
-                creer({ ongletId: ongletCreation, debut: jour.toUTC().toISO()! });
+                creer({ sectionId: sectionCreation, debut: jour.toUTC().toISO()! });
               } else {
-                creer({ ongletId: ongletCreation, debut, fin: duree > 30 * 60_000 ? info.end.toISOString() : null });
+                creer({ sectionId: sectionCreation, debut, fin: duree > 30 * 60_000 ? info.end.toISOString() : null });
               }
             }}
             eventDrop={(info) => deplacer(info, "déplacée au")}
@@ -443,17 +477,19 @@ function ContenuEvenement({ arg, moiId, categorie }: { arg: EventDisplayInfo; mo
   const close = t.statut === "terminee" || t.statut === "annulee";
   const urgente = t.urgente && !close;
   const manquee = estManquee(t);
+  const employe = t.origine === "employe";
 
   if (liste) {
     return (
       <span className="evt-liste flex min-w-0 items-center gap-3">
-        <span className="size-2.5 shrink-0 rotate-45 rounded-[3px]" style={{ background: close ? "#4a4a52" : ORIGINES[t.origine].hex }} aria-hidden="true" />
+        <span className="size-2.5 shrink-0 rounded-full" style={{ background: close ? "#4a4a52" : couleurSection(t.section) }} aria-hidden="true" />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          {(urgente || manquee || categorie) && (
+          {(urgente || manquee || categorie || employe) && (
             <span className="flex min-w-0 items-center gap-1.5">
               {urgente && <span className="evt-badge-urgent">Urgent</span>}
               {manquee && <span className="evt-badge-manquee">Manquée</span>}
               {categorie && <BadgeCategorie categorie={categorie} />}
+              {employe && <IconeEmploye />}
             </span>
           )}
           <span className={clsx("truncate text-[0.95rem]", close && "text-cendre line-through")}>{t.titre}</span>
@@ -472,9 +508,9 @@ function ContenuEvenement({ arg, moiId, categorie }: { arg: EventDisplayInfo; mo
   if (mois) {
     return (
       <span className={clsx("evt-mois flex min-w-0 items-center gap-1.5 px-1.5", close && "line-through opacity-70")}>
-        {urgente && <span className="evt-point-urgent" aria-label="Urgent" />}
-        {categorie && <span className="evt-point-categorie" style={{ background: categorie.teinte }} title={categorie.nom} aria-label={categorie.nom} />}
-        <span className="shrink-0 tabular-nums opacity-80">{arg.timeText}</span>
+        {urgente && <span className="evt-badge-urgent evt-badge-mini">Urgent</span>}
+        {employe && <IconeEmploye />}
+        <span className="evt-heure shrink-0 tabular-nums opacity-80">{arg.timeText}</span>
         <span className="truncate font-medium">{t.titre}</span>
       </span>
     );
@@ -486,7 +522,7 @@ function ContenuEvenement({ arg, moiId, categorie }: { arg: EventDisplayInfo; mo
       <span className="flex min-w-0 items-center gap-1.5">
         {urgente && <span className="evt-badge-urgent">Urgent</span>}
         {manquee && !urgente && <span className="evt-badge-manquee">Manquée</span>}
-        {categorie && <span className="evt-point-categorie" style={{ background: categorie.teinte }} title={categorie.nom} aria-label={categorie.nom} />}
+        {employe && <IconeEmploye />}
         <span className="shrink-0 text-[0.7rem] tabular-nums opacity-80">{arg.timeText}</span>
       </span>
       <span className={clsx("min-w-0 font-medium leading-tight", arg.isShort ? "truncate" : "line-clamp-3", close && "line-through")}>{t.titre}</span>
@@ -503,6 +539,15 @@ function ContenuEvenement({ arg, moiId, categorie }: { arg: EventDisplayInfo; mo
           <span className="truncate">{t.assignee.id === moiId ? "Moi" : nomAffiche(t.assignee)}</span>
         </span>
       )}
+    </span>
+  );
+}
+
+/** L'icône « créée par un employé » dans une tâche (la bordure en pointillés est posée par le CSS). */
+function IconeEmploye() {
+  return (
+    <span className="evt-icone-employe" title={ORIGINES.employe.legende} aria-label={ORIGINES.employe.legende} role="img">
+      <UserRound className="size-2.5" strokeWidth={2.6} aria-hidden="true" />
     </span>
   );
 }

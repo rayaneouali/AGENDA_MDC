@@ -1,6 +1,7 @@
 import { clsx } from "clsx";
+import { UserRound } from "lucide-react";
 import { ORIGINES, STATUTS } from "@/lib/domaine/libelles";
-import type { Origine, Statut } from "@/lib/domaine/types";
+import type { Statut } from "@/lib/domaine/types";
 
 /** Badge « URGENT » : rouge corail, avec un point qui pulse. */
 export function BadgeUrgent({ className, compact = false }: { className?: string; compact?: boolean }) {
@@ -44,30 +45,57 @@ export function PastilleStatut({ statut, className }: { statut: Statut; classNam
   );
 }
 
-/** Petit repère de couleur indiquant qui a créé la tâche. */
-export function PuceOrigine({ origine, className }: { origine: Origine; className?: string }) {
+/**
+ * Repère « créée par un employé » : une petite icône personne. Dans les
+ * calendriers, la tâche a en plus une bordure en pointillés. Ce repère ne passe
+ * pas par la couleur, qui désigne la section.
+ */
+export function MarqueurEmploye({ className, taille = "md" }: { className?: string; taille?: "sm" | "md" }) {
   return (
     <span
-      title={ORIGINES[origine].legende}
-      className={clsx("inline-block size-2.5 shrink-0 rounded-[3px] rotate-45", className)}
-      style={{ background: ORIGINES[origine].couleur }}
+      title={ORIGINES.employe.legende}
+      aria-label={ORIGINES.employe.legende}
+      role="img"
+      className={clsx(
+        "inline-flex shrink-0 items-center justify-center rounded-full border border-dashed border-current",
+        taille === "sm" ? "size-4" : "size-5",
+        className,
+      )}
+    >
+      <UserRound className={taille === "sm" ? "size-2.5" : "size-3"} strokeWidth={2.4} aria-hidden="true" />
+    </span>
+  );
+}
+
+/** Pastille de la couleur d'une section. */
+export function PuceSection({ couleur, className, titre }: { couleur: string; className?: string; titre?: string }) {
+  return (
+    <span
+      title={titre}
+      aria-hidden={titre ? undefined : true}
+      className={clsx("inline-block size-2.5 shrink-0 rounded-full", className)}
+      style={{ background: couleur, boxShadow: `0 0 0 3px ${couleur}26` }}
     />
   );
 }
 
-/** Légende du code couleur, affichée sur le calendrier et l'accueil. */
+/** Légende des repères, affichée sur les calendriers et l'accueil. La couleur = la section. */
 export function Legende({ className }: { className?: string }) {
   return (
     <div className={clsx("flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-cendre", className)}>
-      {(["encadrement", "employe"] as const).map((o) => (
-        <span key={o} className="inline-flex items-center gap-2">
-          <PuceOrigine origine={o} />
-          {ORIGINES[o].legende}
+      <span className="inline-flex items-center gap-2">
+        <span className="inline-flex h-5 items-center gap-1 rounded-md border border-dashed border-white/45 px-1.5 text-brume">
+          <UserRound className="size-3" strokeWidth={2.4} aria-hidden="true" />
         </span>
-      ))}
+        {ORIGINES.employe.legende}
+      </span>
       <span className="inline-flex items-center gap-2">
         <BadgeUrgent compact />
         Tâche urgente
+      </span>
+      <span className="inline-flex items-center gap-2">
+        <BadgeManquee className="!px-1.5 !py-0 !text-[0.55rem]" />
+        Heure passée, toujours à faire
       </span>
     </div>
   );

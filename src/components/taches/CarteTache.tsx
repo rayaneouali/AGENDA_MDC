@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { clsx } from "clsx";
-import { Check, MapPin, Play, Truck } from "lucide-react";
+import { Check, MapPin, Play, Truck, UserRound } from "lucide-react";
 import { useContexte } from "@/components/fournisseurs/FournisseurContexte";
 import { useNotifications } from "@/components/fournisseurs/Notifications";
 import { Avatar } from "@/components/ui/Avatar";
@@ -13,8 +13,8 @@ import { changerStatut } from "@/lib/domaine/mutations";
 import { estManquee } from "@/lib/domaine/requetes";
 import { heure, jourRelatif, plageHoraire } from "@/lib/domaine/dates";
 import { libelleStatut, nomAffiche, ORIGINES } from "@/lib/domaine/libelles";
+import { couleurSection } from "@/lib/domaine/sections";
 import { peutChangerStatut } from "@/lib/domaine/regles";
-import { nomComplet, teinteOnglet } from "@/lib/domaine/onglets";
 import type { Statut, Tache } from "@/lib/domaine/types";
 
 /**
@@ -24,13 +24,14 @@ import type { Statut, Tache } from "@/lib/domaine/types";
 export function CarteTache({
   tache,
   moment = "plage",
-  montrerOnglet,
+  montrerSection,
   index = 0,
 }: {
   tache: Tache;
   /** « plage » : 08h00 → 10h30 ; « jour » : Demain · 08h00 ; « retard » : Prévue hier à 14h00. */
   moment?: "plage" | "jour" | "retard";
-  montrerOnglet: boolean;
+  /** Affiche le nom de la section (utile quand on voit plusieurs sections). */
+  montrerSection: boolean;
   index?: number;
 }) {
   const ctx = useContexte();
@@ -43,8 +44,10 @@ export function CarteTache({
   const close = statut === "terminee" || statut === "annulee";
   const manquee = estManquee(t);
   const modifiable = peutChangerStatut(ctx, t);
-  const ongletTache = ctx.onglets.find((o) => o.id === t.onglet_id);
-  const origine = ORIGINES[t.origine];
+  const section = ctx.sections.find((x) => x.id === t.section_id) ?? t.section;
+  const couleur = couleurSection(section);
+  const parEmploye = t.origine === "employe";
+  const createur = t.createur ? (t.createur.id === ctx.moi.id ? "moi" : nomAffiche(t.createur).split(" ")[0]) : null;
 
   async function choisir(s: Statut, e: React.MouseEvent) {
     e.stopPropagation();
@@ -95,27 +98,40 @@ export function CarteTache({
         t.urgente && !close
           ? "border-corail/45 shadow-[0_18px_50px_-28px_rgb(255_77_94/0.8)]"
           : manquee
-            ? "border-dashed border-corail/40"
+            ? "border-corail/35"
             : "border-white/[0.07] hover:border-white/15",
+        manquee && "carte-manquee",
         close && "opacity-60",
       )}
     >
-      {/* Couleur d'origine */}
-      <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1" style={{ background: close ? "#3a3a42" : origine.hex }} />
+      {/* Couleur de la section */}
+      <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1" style={{ background: close ? "#3a3a42" : couleur }} />
       <span
         aria-hidden="true"
         className="pointer-events-none absolute -left-16 -top-16 size-40 rounded-full opacity-0 blur-3xl transition-opacity duration-500 group-hover:opacity-100"
-        style={{ background: `color-mix(in oklab, ${origine.hex} 22%, transparent)` }}
+        style={{ background: `color-mix(in oklab, ${couleur} 22%, transparent)` }}
       />
 
       <div className="relative min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
           {t.urgente && !close && <BadgeUrgent />}
           {manquee && moment !== "retard" && <BadgeManquee />}
-          {montrerOnglet && t.onglet && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-2 py-0.5 text-[0.66rem] font-semibold uppercase tracking-[0.12em] text-brume">
-              <span className="size-1.5 rounded-full" style={{ background: teinteOnglet(ctx.onglets, ongletTache) }} />
-              {ongletTache ? nomComplet(ctx.onglets, ongletTache) : t.onglet.nom}
+          {montrerSection && section && (
+            <span
+              className="inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[0.66rem] font-semibold uppercase tracking-[0.12em] text-brume"
+              style={{ borderColor: `${couleur}55` }}
+            >
+              <span className="size-1.5 rounded-full" style={{ background: couleur }} />
+              {section.nom}
+            </span>
+          )}
+          {parEmploye && (
+            <span
+              title={ORIGINES.employe.legende}
+              className="inline-flex items-center gap-1 rounded-full border border-dashed border-white/40 px-2 py-0.5 text-[0.66rem] font-medium text-brume"
+            >
+              <UserRound className="size-3" strokeWidth={2.4} aria-hidden="true" />
+              {createur ? `Créée par ${createur}` : ORIGINES.employe.legende}
             </span>
           )}
           <span className="text-[0.8rem] text-cendre">{quand}</span>

@@ -1,364 +1,244 @@
-export type Json =
-  | string
-  | number
-  | boolean
-  | null
-  | { [key: string]: Json | undefined }
-  | Json[];
+
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
 
 export type Database = {
-  graphql_public: {
-    Tables: {
-      [_ in never]: never;
-    };
-    Views: {
-      [_ in never]: never;
-    };
-    Functions: {
-      graphql: {
-        Args: {
-          extensions?: Json;
-          operationName?: string;
-          query?: string;
-          variables?: Json;
-        };
-        Returns: Json;
-      };
-    };
-    Enums: {
-      [_ in never]: never;
-    };
-    CompositeTypes: {
-      [_ in never]: never;
-    };
-  };
-  public: {
-    Tables: {
-      acces_onglets: {
-        Row: {
-          cree_le: string;
-          onglet_id: string;
-          profil_id: string;
-          role: Database["public"]["Enums"]["role_onglet"];
-        };
-        ComputedFields: never;
-        Insert: {
-          cree_le?: string;
-          onglet_id: string;
-          profil_id: string;
-          role?: Database["public"]["Enums"]["role_onglet"];
-        };
-        Update: {
-          cree_le?: string;
-          onglet_id?: string;
-          profil_id?: string;
-          role?: Database["public"]["Enums"]["role_onglet"];
-        };
-        Relationships: [
-          {
-            foreignKeyName: "acces_onglets_onglet_id_fkey";
-            columns: ["onglet_id"];
-            isOneToOne: false;
-            referencedRelation: "onglets";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "acces_onglets_profil_id_fkey";
-            columns: ["profil_id"];
-            isOneToOne: false;
-            referencedRelation: "profils";
-            referencedColumns: ["id"];
-          },
-        ];
-      };
-      onglets: {
-        Row: {
-          cree_le: string;
-          id: string;
-          nom: string;
-          ordre: number;
-          parent_id: string | null;
-          slug: string;
-        };
-        ComputedFields: never;
-        Insert: {
-          cree_le?: string;
-          id?: string;
-          nom: string;
-          ordre?: number;
-          parent_id?: string | null;
-          slug: string;
-        };
-        Update: {
-          cree_le?: string;
-          id?: string;
-          nom?: string;
-          ordre?: number;
-          parent_id?: string | null;
-          slug?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "onglets_parent_id_fkey";
-            columns: ["parent_id"];
-            isOneToOne: false;
-            referencedRelation: "onglets";
-            referencedColumns: ["id"];
-          },
-        ];
-      };
-      profils: {
-        Row: {
-          actif: boolean;
-          cree_le: string;
-          email: string;
-          est_admin: boolean;
-          id: string;
-          nom: string | null;
-        };
-        ComputedFields: never;
-        Insert: {
-          actif?: boolean;
-          cree_le?: string;
-          email: string;
-          est_admin?: boolean;
-          id: string;
-          nom?: string | null;
-        };
-        Update: {
-          actif?: boolean;
-          cree_le?: string;
-          email?: string;
-          est_admin?: boolean;
-          id?: string;
-          nom?: string | null;
-        };
-        Relationships: [];
-      };
-      taches: {
-        Row: {
-          adresse: string | null;
-          assignee_id: string | null;
-          client: string | null;
-          cree_le: string;
-          cree_par: string;
-          debut: string;
-          fin: string | null;
-          id: string;
-          modifie_le: string;
-          onglet_id: string;
-          origine: Database["public"]["Enums"]["origine_tache"];
-          statut: Database["public"]["Enums"]["statut_tache"];
-          titre: string;
-          urgente: boolean;
-          vehicule: string | null;
-        };
-        ComputedFields: never;
-        Insert: {
-          adresse?: string | null;
-          assignee_id?: string | null;
-          client?: string | null;
-          cree_le?: string;
-          cree_par?: string;
-          debut: string;
-          fin?: string | null;
-          id?: string;
-          modifie_le?: string;
-          onglet_id: string;
-          origine?: Database["public"]["Enums"]["origine_tache"];
-          statut?: Database["public"]["Enums"]["statut_tache"];
-          titre: string;
-          urgente?: boolean;
-          vehicule?: string | null;
-        };
-        Update: {
-          adresse?: string | null;
-          assignee_id?: string | null;
-          client?: string | null;
-          cree_le?: string;
-          cree_par?: string;
-          debut?: string;
-          fin?: string | null;
-          id?: string;
-          modifie_le?: string;
-          onglet_id?: string;
-          origine?: Database["public"]["Enums"]["origine_tache"];
-          statut?: Database["public"]["Enums"]["statut_tache"];
-          titre?: string;
-          urgente?: boolean;
-          vehicule?: string | null;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "taches_assignee_id_fkey";
-            columns: ["assignee_id"];
-            isOneToOne: false;
-            referencedRelation: "profils";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "taches_cree_par_fkey";
-            columns: ["cree_par"];
-            isOneToOne: false;
-            referencedRelation: "profils";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "taches_onglet_id_fkey";
-            columns: ["onglet_id"];
-            isOneToOne: false;
-            referencedRelation: "onglets";
-            referencedColumns: ["id"];
-          },
-        ];
-      };
-    };
-    Views: {
-      [_ in never]: never;
-    };
-    Functions: {
-      [_ in never]: never;
-    };
-    Enums: {
-      origine_tache: "employe" | "encadrement";
-      role_onglet: "employe" | "responsable";
-      statut_tache: "a_faire" | "en_cours" | "terminee" | "annulee";
-    };
-    CompositeTypes: {
-      [_ in never]: never;
-    };
-  };
-};
+  
+  "graphql_public": {
+          Tables: {
+            [_ in never]: never
+          }
+          Views: {
+            [_ in never]: never
+          }
+          Functions: {
+            "graphql":
+{ Args: { "extensions"?: Json,"operationName"?: string,"query"?: string,"variables"?: Json }; Returns: Json
+                           }
+          }
+          Enums: {
+            [_ in never]: never
+          }
+          CompositeTypes: {
+            [_ in never]: never
+          }
+        },"public": {
+          Tables: {
+            "acces_sections": {
+                  Row: {
+                    "cree_le": string,"profil_id": string,"role": Database["public"]['Enums']["role_section"],"section_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cree_le"?: string,"profil_id": string,"role"?: Database["public"]['Enums']["role_section"],"section_id": string
+                  }
+                  Update: {
+                    "cree_le"?: string,"profil_id"?: string,"role"?: Database["public"]['Enums']["role_section"],"section_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "acces_sections_profil_id_fkey"
+      columns: ["profil_id"]
+isOneToOne: false
+      referencedRelation: "profils"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "acces_sections_section_id_fkey"
+      columns: ["section_id"]
+isOneToOne: false
+      referencedRelation: "sections"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"profils": {
+                  Row: {
+                    "actif": boolean,"cree_le": string,"email": string,"est_admin": boolean,"id": string,"nom": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actif"?: boolean,"cree_le"?: string,"email": string,"est_admin"?: boolean,"id": string,"nom"?: string | null
+                  }
+                  Update: {
+                    "actif"?: boolean,"cree_le"?: string,"email"?: string,"est_admin"?: boolean,"id"?: string,"nom"?: string | null
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"sections": {
+                  Row: {
+                    "couleur": string,"cree_le": string,"id": string,"nom": string,"ordre": number,"slug": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "couleur": string,"cree_le"?: string,"id"?: string,"nom": string,"ordre"?: number,"slug": string
+                  }
+                  Update: {
+                    "couleur"?: string,"cree_le"?: string,"id"?: string,"nom"?: string,"ordre"?: number,"slug"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"taches": {
+                  Row: {
+                    "adresse": string | null,"assignee_id": string | null,"client": string | null,"cree_le": string,"cree_par": string,"debut": string,"fin": string | null,"id": string,"modifie_le": string,"origine": Database["public"]['Enums']["origine_tache"],"section_id": string,"statut": Database["public"]['Enums']["statut_tache"],"titre": string,"urgente": boolean,"vehicule": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "adresse"?: string | null,"assignee_id"?: string | null,"client"?: string | null,"cree_le"?: string,"cree_par"?: string,"debut": string,"fin"?: string | null,"id"?: string,"modifie_le"?: string,"origine"?: Database["public"]['Enums']["origine_tache"],"section_id": string,"statut"?: Database["public"]['Enums']["statut_tache"],"titre": string,"urgente"?: boolean,"vehicule"?: string | null
+                  }
+                  Update: {
+                    "adresse"?: string | null,"assignee_id"?: string | null,"client"?: string | null,"cree_le"?: string,"cree_par"?: string,"debut"?: string,"fin"?: string | null,"id"?: string,"modifie_le"?: string,"origine"?: Database["public"]['Enums']["origine_tache"],"section_id"?: string,"statut"?: Database["public"]['Enums']["statut_tache"],"titre"?: string,"urgente"?: boolean,"vehicule"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "taches_assignee_id_fkey"
+      columns: ["assignee_id"]
+isOneToOne: false
+      referencedRelation: "profils"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "taches_cree_par_fkey"
+      columns: ["cree_par"]
+isOneToOne: false
+      referencedRelation: "profils"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "taches_section_id_fkey"
+      columns: ["section_id"]
+isOneToOne: false
+      referencedRelation: "sections"
+      referencedColumns: ["id"]
+    }
+                  ]
+                }
+          }
+          Views: {
+            [_ in never]: never
+          }
+          Functions: {
+            [_ in never]: never
+          }
+          Enums: {
+            "origine_tache": "employe"|"encadrement","role_section": "employe"|"responsable","statut_tache": "a_faire"|"en_cours"|"terminee"|"annulee"
+          }
+          CompositeTypes: {
+            [_ in never]: never
+          }
+        }
+}
 
-type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">;
+type DatabaseWithoutInternals = Omit<Database, '__InternalSupabase'>
 
-type DefaultSchema = DatabaseWithoutInternals[Extract<
-  keyof Database,
-  "public"
->];
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
 
 export type Tables<
   DefaultSchemaTableNameOrOptions extends
     | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
     | { schema: keyof DatabaseWithoutInternals },
   TableName extends DefaultSchemaTableNameOrOptions extends {
-    schema: keyof DatabaseWithoutInternals;
+    schema: keyof DatabaseWithoutInternals
   }
     ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
         DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
-    : never = never,
-> = DefaultSchemaTableNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals;
-}
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
   ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
       DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
-      Row: infer R;
+      Row: infer R
     }
     ? R
     : never
-  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
-        DefaultSchema["Views"])
-    ? (DefaultSchema["Tables"] &
-        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
-        Row: infer R;
-      }
-      ? R
-      : never
-    : never;
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+  ? (DefaultSchema["Tables"] & DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : never
 
 export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
   TableName extends DefaultSchemaTableNameOrOptions extends {
-    schema: keyof DatabaseWithoutInternals;
+    schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
-> = DefaultSchemaTableNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals;
-}
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
   ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
-      Insert: infer I;
+      Insert: infer I
     }
     ? I
     : never
   : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
-    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
-        Insert: infer I;
-      }
-      ? I
-      : never
-    : never;
+  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : never
 
 export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
   TableName extends DefaultSchemaTableNameOrOptions extends {
-    schema: keyof DatabaseWithoutInternals;
+    schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
-> = DefaultSchemaTableNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals;
-}
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
   ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
-      Update: infer U;
+      Update: infer U
     }
     ? U
     : never
   : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
-    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
-        Update: infer U;
-      }
-      ? U
-      : never
-    : never;
+  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : never
 
 export type Enums<
   DefaultSchemaEnumNameOrOptions extends
     | keyof DefaultSchema["Enums"]
     | { schema: keyof DatabaseWithoutInternals },
   EnumName extends DefaultSchemaEnumNameOrOptions extends {
-    schema: keyof DatabaseWithoutInternals;
+    schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
-    : never = never,
-> = DefaultSchemaEnumNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals;
-}
+    : never = never
+> = DefaultSchemaEnumNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
   ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
   : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
-    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
-    : never;
+  ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+  : never
 
 export type CompositeTypes<
   PublicCompositeTypeNameOrOptions extends
     | keyof DefaultSchema["CompositeTypes"]
     | { schema: keyof DatabaseWithoutInternals },
   CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
-    schema: keyof DatabaseWithoutInternals;
+    schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
-    : never = never,
-> = PublicCompositeTypeNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals;
-}
+    : never = never
+> = PublicCompositeTypeNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
   ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
   : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
-    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
-    : never;
+  ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+  : never
 
 export const Constants = {
-  graphql_public: {
-    Enums: {},
-  },
-  public: {
-    Enums: {
-      origine_tache: ["employe", "encadrement"],
-      role_onglet: ["employe", "responsable"],
-      statut_tache: ["a_faire", "en_cours", "terminee", "annulee"],
-    },
-  },
-} as const;
+  "graphql_public": {
+          Enums: {
+            
+          }
+        },"public": {
+          Enums: {
+            "origine_tache": ["employe", "encadrement"],"role_section": ["employe", "responsable"],"statut_tache": ["a_faire", "en_cours", "terminee", "annulee"]
+          }
+        }
+} as const

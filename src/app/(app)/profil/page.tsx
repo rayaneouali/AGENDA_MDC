@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { chargerContexte } from "@/lib/contexte";
 import { ROLES } from "@/lib/domaine/libelles";
-import { nomComplet, ongletsFinaux, teinteOnglet } from "@/lib/domaine/onglets";
 import { FormulairesProfil } from "./FormulairesProfil";
 
 export const metadata: Metadata = { title: "Mon profil" };
@@ -24,19 +23,26 @@ export default async function PageProfil() {
           <p className="etiquette text-cendre">Mes accès</p>
           {ctx.moi.est_admin ? (
             <div className="flex items-center justify-between rounded-2xl border border-white/[0.07] px-4 py-3">
-              <span>Tous les onglets</span>
+              <span>Toutes les sections</span>
               <span className="etiquette text-iris-vif">Administrateur</span>
             </div>
           ) : (
-            ongletsFinaux(ctx.onglets).map((o) => (
-              <div key={o.id} className="flex items-center justify-between rounded-2xl border border-white/[0.07] px-4 py-3">
-                <span className="flex items-center gap-3">
-                  <span className="size-2 rounded-full" style={{ background: teinteOnglet(ctx.onglets, o) }} />
-                  {nomComplet(ctx.onglets, o)}
-                </span>
-                <span className="etiquette text-brume">{ROLES[ctx.mesRoles[o.id]]}</span>
-              </div>
-            ))
+            <>
+              {ctx.sections.map((s) => (
+                <div key={s.id} className="flex items-center justify-between rounded-2xl border border-white/[0.07] px-4 py-3">
+                  <span className="flex items-center gap-3">
+                    <span className="size-2 rounded-full" style={{ background: s.couleur }} />
+                    {s.nom}
+                  </span>
+                  <span className="etiquette text-brume">{ROLES[ctx.mesRoles[s.id]]}</span>
+                </div>
+              ))}
+              {!ctx.sections.length && (
+                <p className="rounded-2xl border border-dashed border-white/10 px-4 py-3 text-sm text-cendre">
+                  Aucune section pour le moment : l&apos;administrateur vous en ouvrira une.
+                </p>
+              )}
+            </>
           )}
         </div>
       </div>

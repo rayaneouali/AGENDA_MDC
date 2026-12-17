@@ -1,21 +1,33 @@
-# TEAMLINK by RAYN STUDIO
+# TEAMLINK by RAYN STUDIO · Rayonnage
 
-**TEAMLINK** est l'agenda connecté des sociétés de la famille, conçu par RAYN STUDIO. **Un onglet par activité**, qui peut contenir des **sous-onglets**. V1 :
+**TEAMLINK** est l'agenda connecté de l'activité **rayonnage**, conçu par RAYN STUDIO. Il compte **3 sections**, chacune avec sa couleur et son calendrier :
 
-- **Rack** ;
-- **Transport**, avec deux sous-onglets : **Poids lourd** et **Poids léger** ;
-- **TP**.
+- **Opérationnel** (violet) ;
+- **Bureau** (bleu) ;
+- **Projets parallèles** (vert).
 
-Un nouvel onglet ou sous-onglet s'ajoute avec **une seule ligne en base**.
+Une nouvelle section s'ajoute avec **une seule ligne en base**.
 
-- **Accueil** : tâches urgentes, tâches manquées et tâches des 7 prochains jours, avec un changement de statut en un clic.
-- **Calendrier** par onglet : vues Jour, Semaine, Mois et Liste, glisser-déposer, création d'une tâche en sélectionnant un créneau.
-- **Transport** affiche ensemble ses sous-onglets, avec un filtre **Tout / Poids lourd / Poids léger** ; chaque tâche indique sa catégorie.
-- **Tâches** : titre, début, fin, véhicule, client, adresse (avec lien itinéraire), statut, badge **URGENT**, personne assignée. La couleur indique l'origine :
-  - ◆ violet : créée par l'encadrement ;
-  - ◆ ambre : créée par un employé.
-- **Équipe** (admin) : inviter par email, changer un rôle en un clic (y compris sur **tout Transport** d'un coup), retirer un accès, désactiver ou réactiver un compte.
+- **Accueil** : tâches urgentes non terminées, tâches manquées et tâches des 7 prochains jours, avec un changement de statut en un clic.
+- **Un calendrier par section** : vues Jour, Semaine, Mois et Liste, glisser-déposer, création d'une tâche en sélectionnant un créneau.
+- **Calendrier Global** : les 3 sections ensemble, chacune dans sa couleur, avec une légende qui sert de filtre (un clic masque ou affiche une section). Il ne montre que ce que la personne a le droit de voir. Il n'apparaît que pour ceux qui voient au moins 2 sections.
+- **Tâches** : titre et heure obligatoires ; fin, véhicule, client, adresse (avec lien itinéraire), statut, badge **URGENT** et personne assignée en option.
+- **Équipe** (admin) : inviter par email, donner un rôle dans chaque section en un clic, retirer un accès, désactiver ou réactiver un compte.
 - Interface en français, heures de **Paris** (même sur un téléphone réglé sur un autre fuseau), installable sur l'écran d'accueil du téléphone.
+
+### Le code visuel des tâches
+
+Chaque information a son propre repère, pour qu'aucun ne se confonde avec la couleur des sections :
+
+| Information               | Repère                                                                  |
+| ------------------------- | ----------------------------------------------------------------------- |
+| La **section**            | la couleur : fond teinté et barre à gauche (pastille en vue Mois)        |
+| **Créée par un employé**  | bordure en **pointillés** et icône **personne**                          |
+| **Urgente**               | badge rouge **URGENT** et halo rouge, toujours visibles                  |
+| **Manquée**               | **hachures** rouges et badge **MANQUÉE**                                 |
+| **Terminée / annulée**    | grisée, titre barré                                                      |
+
+Le rouge et l'ambre ne sont jamais utilisés comme couleur de section.
 
 Technique : Next.js 16 (App Router) + TypeScript, Supabase (Postgres, Auth, RLS), FullCalendar, Tailwind CSS. Le tout tient dans l'offre gratuite de Supabase.
 
@@ -27,7 +39,7 @@ Technique : Next.js 16 (App Router) + TypeScript, Supabase (Postgres, Auth, RLS)
 2. [Lancer en local](#2-lancer-en-local)
 3. [Lancer les tests](#3-lancer-les-tests)
 4. [Créer le premier admin](#4-créer-le-premier-admin)
-5. [Ajouter un onglet ou un sous-onglet](#5-ajouter-un-onglet-ou-un-sous-onglet)
+5. [Ajouter une section](#5-ajouter-une-section)
 6. [Mettre en ligne](#6-mettre-en-ligne)
 7. [Architecture et sécurité](#7-architecture-et-sécurité)
 
@@ -35,18 +47,18 @@ Technique : Next.js 16 (App Router) + TypeScript, Supabase (Postgres, Auth, RLS)
 
 ## 1. Qui peut faire quoi
 
-Les rôles se donnent **onglet par onglet** : une personne peut être responsable du Transport et employée du Rack.
+Les rôles se donnent **section par section** : une personne peut être responsable de l'Opérationnel et employée du Bureau, ou n'avoir accès qu'à une seule section.
 
-**Sous-onglets.** Une tâche appartient toujours à un onglet « final » (Rack, Poids lourd, Poids léger ou TP), jamais directement à Transport. Les rôles aussi se donnent sur un onglet final : on peut être employé de Poids lourd sans rien voir de Poids léger. Dans l'espace Équipe, le sélecteur « Transport » donne **le même rôle sur les deux sous-onglets en un clic** ; la flèche à côté permet de régler chaque sous-onglet séparément. Dans le tableau ci-dessous, « son onglet » veut donc dire : les sous-onglets où la personne a ce rôle.
-
-|                            | Admin                    | Responsable de l'onglet                 | Employé de l'onglet                                                                 |
-| -------------------------- | ------------------------ | --------------------------------------- | ----------------------------------------------------------------------------------- |
-| Voir les tâches            | tout, dans tous les onglets | toutes les tâches de son onglet      | seulement celles **qui lui sont assignées** ou **qu'il a créées**                     |
-| Créer une tâche            | partout, pour n'importe qui | dans son onglet, pour un membre de l'onglet | dans son onglet, pour **lui-même** (ou sans personne assignée)                  |
-| Modifier une tâche         | tout                     | toutes les tâches de son onglet         | entièrement : ses propres tâches. Seulement le **statut** : les tâches qu'on lui a assignées |
-| Supprimer une tâche        | partout                  | dans son onglet                         | jamais (il la passe en « annulée »)                                                  |
-| Espace **Équipe**          | ✅                        | ❌                                       | ❌                                                                                    |
-| Changer un rôle / un accès | ✅                        | ❌                                       | ❌ (ni le sien, ni celui des autres)                                                  |
+|                            | Admin                       | Responsable de la section                     | Employé de la section                                                                 |
+| -------------------------- | --------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Voir les tâches            | tout, dans toutes les sections | toutes les tâches de sa section            | seulement celles **qui lui sont assignées** ou **qu'il a créées**                       |
+| Créer une tâche            | partout, pour n'importe qui | dans sa section, pour un membre de la section | dans sa section, pour **lui-même** (ou sans personne assignée)                          |
+| Modifier une tâche         | tout                        | toutes les tâches de sa section               | entièrement : ses propres tâches. Seulement le **statut** : les tâches qu'on lui a assignées |
+| Déplacer vers une autre section | oui                    | seulement entre deux sections qu'il encadre    | jamais                                                                                  |
+| Supprimer une tâche        | partout                     | dans sa section                               | jamais (il la passe en « annulée »)                                                     |
+| Calendrier **Global**      | les 3 sections              | ses sections, s'il en voit au moins 2         | ses tâches de chaque section, s'il en voit au moins 2                                   |
+| Espace **Équipe**          | ✅                           | ❌                                             | ❌                                                                                       |
+| Changer un rôle / un accès | ✅                           | ❌                                             | ❌ (ni le sien, ni celui des autres)                                                     |
 
 Autres règles :
 
@@ -54,7 +66,7 @@ Autres règles :
 - L'**origine** (encadrement ou employé) est fixée à la création et ne change plus.
 - Le premier admin se crée **uniquement par script** (voir la section 4). Les comptes ne sont jamais supprimés : on les **désactive**, et un compte désactivé ne peut plus se connecter ni rien lire.
 
-Ces règles ne sont pas de simples boutons cachés : elles sont appliquées **par la base de données elle-même** (voir la section 7).
+Ces règles ne sont pas de simples boutons cachés : elles sont appliquées **par la base de données elle-même** (voir la section 7). Un employé du Bureau qui interrogerait l'API directement ne recevrait **rien** de l'Opérationnel.
 
 ---
 
@@ -65,6 +77,8 @@ Ces règles ne sont pas de simples boutons cachés : elles sont appliquées **pa
 - **Node.js 20.9 ou plus récent**.
 - **Docker** (Docker Desktop sur Mac ou Windows), installé et **démarré** : Supabase tourne en local dans des conteneurs.
 - Le reste (la ligne de commande Supabase comprise) s'installe avec le projet.
+
+> Ce projet utilise ses **propres ports** (application sur **3001**, Supabase sur **553xx**). Il peut donc tourner en même temps que l'agenda multisecteur (ports 3000 et 543xx).
 
 ### Étapes
 
@@ -105,28 +119,33 @@ Lancer l'application :
 npm run dev
 ```
 
-Ouvrir **http://localhost:3000**.
+Ouvrir **http://localhost:3001**.
 
 ### Comptes de démonstration
 
-Tous les comptes ont le mot de passe **`Agenda2026!`**.
+Tous les comptes ont le mot de passe **`Rayonnage2026!`**.
 
-| Email                 | Rôle                        |
-| --------------------- | --------------------------- |
-| `patron@agenda.test`  | Admin                       |
-| `sophie@agenda.test`  | Responsable Transport (Poids lourd et Poids léger) |
-| `lucas@agenda.test`   | Employé Transport · Poids lourd |
-| `nadia@agenda.test`   | Employée Transport · Poids léger |
-| `thomas@agenda.test`  | Employé Rack                |
+| Email                     | Personne      | Rôle                                         |
+| ------------------------- | ------------- | -------------------------------------------- |
+| `patron@rayonnage.test`   | Rayane Moreau | Admin                                        |
+| `sophie@rayonnage.test`   | Sophie Martin | Responsable Opérationnel                     |
+| `lucas@rayonnage.test`    | Lucas Bernard | Employé Opérationnel                         |
+| `nadia@rayonnage.test`    | Nadia Haddad  | Employée Bureau                              |
+| `thomas@rayonnage.test`   | Thomas Petit  | Employé Projets parallèles                   |
+| `karim@rayonnage.test`    | Karim Benali  | Employé Bureau **et** Projets parallèles (il a donc le calendrier Global) |
 
-TP n'a encore personne : ses tâches de démonstration sont visibles par l'admin seulement.
+Une vingtaine de tâches sont réparties autour d'aujourd'hui dans les 3 sections : urgentes, manquées, terminées, créées par un employé ou par l'encadrement, et certaines avec seulement le titre et l'heure.
 
-Une quinzaine de tâches sont réparties autour d'aujourd'hui : urgentes, manquées, terminées, créées par un employé ou par l'encadrement.
+À essayer :
+
+- `nadia@` ne voit que le Bureau, et seulement ses tâches. L'adresse `/section/operationnel` lui répond « Page introuvable ».
+- `karim@` voit le Global avec ses 2 sections ; `patron@` le voit avec les 3.
+- Dans le Global, cliquer sur une section de la légende la masque ; l'adresse garde ce choix (`/global?masquer=bureau`).
 
 ### Outils utiles en local
 
-- **Emails** (invitations, mot de passe oublié) : aucun email ne part vraiment. Ils arrivent tous dans Mailpit : **http://127.0.0.1:54324**
-- **Supabase Studio** (tables, utilisateurs) : **http://127.0.0.1:54323**
+- **Emails** (invitations, mot de passe oublié) : aucun email ne part vraiment. Ils arrivent tous dans Mailpit : **http://127.0.0.1:55324**
+- **Supabase Studio** (tables, utilisateurs) : **http://127.0.0.1:55323**
 
 Remettre la base à zéro (migrations + données de démo) :
 
@@ -146,7 +165,7 @@ npm run db:stop
 
 Supabase doit être démarré pour les tests de la base.
 
-**Tests des règles d'accès (RLS)** : 112 tests pgTAP, exécutés dans Postgres avec les vrais comptes et les vraies règles.
+**Tests des règles d'accès (RLS)** : 101 tests pgTAP, exécutés dans Postgres avec les vrais comptes et les vraies règles.
 
 ```bash
 npm run db:test
@@ -154,18 +173,18 @@ npm run db:test
 
 Ils vérifient notamment :
 
-- un employé Transport ne voit **rien** des autres onglets (tâches, onglet, collègues) ;
-- un employé Poids lourd ne voit **rien** de Poids léger ;
-- un employé ne voit **pas** les tâches d'un autre employé ;
-- un responsable voit **tout son onglet**, mais **rien** de l'autre ;
-- aucune tâche et aucun accès ne peuvent être mis directement sur Transport, même par l'admin ;
+- un employé du Bureau ne voit **rien** de l'Opérationnel ni des Projets parallèles (tâches, section, collègues) ;
+- un employé ne voit **pas** les tâches d'un autre employé de sa section ;
+- un responsable voit **toute sa section**, mais **rien** des autres ;
+- la requête du calendrier **Global** ne renvoie à chacun que ses sections et ses tâches, avec la bonne couleur pour la légende ;
 - **seul l'admin** accède aux fonctions admin : gérer les accès, voir toute l'équipe ;
-- un employé ne peut **ni changer son rôle, ni s'ajouter à un onglet**, ni se déclarer admin ;
+- un employé ne peut **ni changer son rôle, ni s'ajouter à une section**, ni se déclarer admin ;
 - un employé ne modifie que le statut d'une tâche qu'on lui a assignée, et ne supprime rien ;
+- seul un responsable des deux sections peut déplacer une tâche d'une section à l'autre ;
 - « créée par » et l'origine ne peuvent pas être falsifiées ;
 - un compte désactivé ou un visiteur non connecté ne voit rien.
 
-**Tests de l'application** : 64 tests Vitest.
+**Tests de l'application** (Vitest) :
 
 ```bash
 npm test
@@ -174,8 +193,10 @@ npm test
 Ils vérifient que :
 
 - chaque action de l'espace Équipe est refusée à un non-admin, avant tout appel à la clé secrète ;
-- la clé secrète n'apparaît que dans un seul fichier, réservé au serveur ;
-- aucun composant du navigateur n'importe ce fichier.
+- une invitation vers une section inexistante est refusée avant l'envoi de l'email ;
+- la clé secrète n'apparaît que dans un seul fichier, réservé au serveur, qu'aucun composant du navigateur n'importe ;
+- les règles affichées par l'interface (boutons, section proposée par défaut) suivent celles de la base ;
+- les couleurs des sections restent bien distinctes une fois posées sur le fond sombre.
 
 **Qualité du code** : les trois commandes suivantes doivent passer sans erreur.
 
@@ -197,7 +218,7 @@ npm run build
 
 Personne ne peut devenir admin depuis l'application. Le premier admin se crée **une seule fois**, depuis votre ordinateur, avec un script qui utilise la clé secrète.
 
-> En local, c'est inutile : `patron@agenda.test` est déjà admin.
+> En local, c'est inutile : `patron@rayonnage.test` est déjà admin.
 
 1. Dans `.env.local`, mettre les valeurs du projet **en ligne** : `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SECRET_KEY` (Supabase → *Project Settings* → *API Keys*) et `NEXT_PUBLIC_SITE_URL` (l'adresse publique de l'application).
 2. Lancer le script, au choix :
@@ -215,40 +236,31 @@ Personne ne peut devenir admin depuis l'application. Le premier admin se crée *
      ```
 
    Si le compte existe déjà, il est simplement promu admin.
-3. L'admin se connecte et ouvre **Équipe** pour inviter les autres personnes et choisir leur rôle dans chaque onglet.
+3. L'admin se connecte et ouvre **Équipe** pour inviter les autres personnes et choisir leur rôle dans chaque section.
 4. Remettre ensuite les valeurs locales dans `.env.local`, pour ne pas garder la clé secrète de production sur l'ordinateur.
 
 ---
 
-## 5. Ajouter un onglet ou un sous-onglet
+## 5. Ajouter une section
 
-Exemple : ajouter une activité « Location », puis un sous-onglet « Frigorifique » dans Transport.
+Exemple : ajouter une section « SAV ».
 
 1. Créer une nouvelle migration :
 
    ```bash
-   npx supabase migration new onglet_location
+   npx supabase migration new section_sav
    ```
 
-2. Dans le fichier créé (`supabase/migrations/<date>_onglet_location.sql`), écrire **une seule ligne**.
-
-   Un **onglet** (dans la barre de navigation) :
+2. Dans le fichier créé (`supabase/migrations/<date>_section_sav.sql`), écrire **une seule ligne** :
 
    ```sql
-   insert into public.onglets (slug, nom, ordre) values ('location', 'Location', 4);
+   insert into public.sections (slug, nom, couleur, ordre) values ('sav', 'SAV', '#ff5fd2', 4);
    ```
 
-   Un **sous-onglet** de Transport :
-
-   ```sql
-   insert into public.onglets (slug, nom, ordre, parent_id)
-   values ('frigo', 'Frigorifique', 3, (select id from public.onglets where slug = 'transport'));
-   ```
-
-   - `slug` : l'adresse (`/onglet/location`), en minuscules, chiffres et tirets uniquement ;
+   - `slug` : l'adresse (`/section/sav`), en minuscules, chiffres et tirets uniquement ;
    - `nom` : le nom affiché ;
-   - `ordre` : la position (dans la barre d'onglets, ou parmi les sous-onglets) ;
-   - `parent_id` : l'onglet qui contient le sous-onglet. Un seul niveau : pas de sous-onglet dans un sous-onglet.
+   - `couleur` : la couleur de ses tâches, au format `#rrggbb` en minuscules. **Éviter le rouge et l'ambre**, réservés à l'urgence et aux tâches manquées ;
+   - `ordre` : la position dans la barre de navigation.
 
 3. Appliquer la migration en local, sans effacer les données :
 
@@ -262,11 +274,9 @@ Exemple : ajouter une activité « Location », puis un sous-onglet « Frigorifi
    npx supabase db push
    ```
 
-4. Dans **Équipe**, donner un rôle aux personnes concernées. Un nouveau sous-onglet n'est visible que de l'admin tant que personne n'y a de rôle.
+4. Dans **Équipe**, donner un rôle aux personnes concernées. Une nouvelle section n'est visible que de l'admin tant que personne n'y a de rôle.
 
-Rien d'autre à faire : l'onglet apparaît avec sa propre couleur, son calendrier, sa colonne dans l'espace Équipe et sa place sur l'accueil. Un sous-onglet apparaît dans le filtre de son onglet et dans le détail de sa colonne Équipe. Les règles d'accès s'appliquent automatiquement.
-
-**Découper un onglet qui contient déjà des tâches** (par exemple donner des sous-onglets à Rack) : son **premier** sous-onglet reprend automatiquement toutes ses tâches et tous ses accès, avec les mêmes rôles. On ajoute ensuite les autres sous-onglets, puis on règle les rôles dans Équipe.
+Rien d'autre à faire : la section apparaît avec sa couleur, son calendrier, sa place dans le Global et sa légende, sa colonne dans l'espace Équipe et sur l'accueil. Les règles d'accès s'appliquent automatiquement.
 
 ---
 
@@ -275,7 +285,7 @@ Rien d'autre à faire : l'onglet apparaît avec sa propre couleur, son calendrie
 ### a) Créer le projet Supabase
 
 1. Créer un projet sur [supabase.com](https://supabase.com) (offre gratuite), de préférence dans une région européenne (Paris ou Francfort).
-2. Envoyer le schéma : tables, règles RLS, onglets. Les données de démonstration ne sont **pas** envoyées. Se connecter :
+2. Envoyer le schéma : tables, règles RLS, sections. Les données de démonstration ne sont **pas** envoyées. Se connecter :
 
    ```bash
    npx supabase login
@@ -299,7 +309,7 @@ Le fichier `supabase/config.jsonc` règle tout cela en local. **En ligne, il fau
 
 1. **Désactiver les inscriptions libres** (*Sign In / Providers* → *Allow new users to sign up* : **off**). Seules les personnes invitées peuvent entrer. Même si quelqu'un réussissait à créer un compte, la RLS ne lui donnerait accès à rien.
 2. **URL Configuration** :
-   - *Site URL* = l'adresse de l'application, par exemple `https://teamlink.mon-entreprise.fr` ;
+   - *Site URL* = l'adresse de l'application, par exemple `https://rayonnage.mon-entreprise.fr` ;
    - *Redirect URLs* = la même adresse suivie de `/**`.
 3. **Durée des liens** : dans *Email*, régler *Email OTP Expiration* sur `86400` (24 h), pour que les invitations restent valables une journée.
 4. **Modèles d'email** (*Emails* → *Templates*) : recopier les modèles en français de ce dépôt.
@@ -334,7 +344,7 @@ Variables d'environnement à déclarer chez l'hébergeur :
 | `NEXT_PUBLIC_SUPABASE_URL`             | `https://VOTRE_PROJECT_REF.supabase.co`                     |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | la clé « publishable » (`sb_publishable_…`)                 |
 | `SUPABASE_SECRET_KEY`                  | la clé « secret » (`sb_secret_…`) — **variable serveur, jamais préfixée `NEXT_PUBLIC_`** |
-| `NEXT_PUBLIC_SITE_URL`                 | l'adresse publique, par exemple `https://teamlink.mon-entreprise.fr` |
+| `NEXT_PUBLIC_SITE_URL`                 | l'adresse publique, par exemple `https://rayonnage.mon-entreprise.fr` |
 
 Ensuite :
 
@@ -366,25 +376,24 @@ TEAMLINK s'ouvre alors en plein écran, comme une application.
 ```
 supabase/
   migrations/                 le schéma, versionné (une migration = un fichier daté)
-    …_schema.sql                 tables : onglets, profils, acces_onglets, taches
+    …_schema.sql                 tables : sections, profils, acces_sections, taches
     …_fonctions_et_declencheurs.sql   fonctions d'aide (prive.*) et déclencheurs de contrôle
     …_regles_rls.sql             TOUTES les règles d'accès
-    …_onglets_initiaux.sql       les premiers onglets
-    …_sous_onglets.sql           les sous-onglets ; Rack, Transport (Poids lourd, Poids léger), TP
-  tests/                      les 112 tests pgTAP des règles d'accès
+    …_sections_initiales.sql     les 3 sections et leurs couleurs
+  tests/                      les 101 tests pgTAP des règles d'accès
   seed.sql                    les données de démonstration (local uniquement)
   templates/                  les emails en français
 scripts/creer-admin.mjs       création du premier admin
 src/
   proxy.ts                    renvoie vers /connexion quand on n'est pas connecté
-  app/                        les pages : accueil, onglet/[slug], admin, profil, connexion…
+  app/                        les pages : accueil, global, section/[slug], admin, profil, connexion…
   components/                 l'interface : calendrier, tâches, accueil, admin, décor
   components/marque/          logo de l'appli, crédit « designed by RAYN STUDIO » (RaynStudio) et logo vivant (LogoVivant)
   lib/supabase/
     navigateur.ts, serveur.ts    clients avec la session de la personne (soumis à la RLS)
     admin.ts                     client à clé secrète — serveur uniquement
   lib/admin/                  espace Équipe : garde, actions serveur, validation
-  lib/domaine/                règles métier, requêtes, dates (Europe/Paris)
+  lib/domaine/                règles métier, sections et couleurs, requêtes, dates (Europe/Paris)
 ```
 
 ### Les principes de sécurité
@@ -392,12 +401,13 @@ src/
 1. **La base décide, pas l'interface.**
    - Chaque table est protégée par la RLS (*Row Level Security*). Un visiteur non connecté n'a aucun droit.
    - Une personne connectée n'a que ce que les règles de `…_regles_rls.sql` lui donnent, **même si elle appelle l'API Supabase directement**, sans passer par l'application.
+   - Le calendrier Global n'a aucun droit particulier : il fait la même requête que les autres, et la base ne lui renvoie que ce que la personne peut voir.
    - Les boutons masqués dans l'interface ne sont qu'un confort.
 2. **Les déclencheurs verrouillent ce que la RLS ne peut pas exprimer seule** :
    - « créée par » et l'origine sont imposés par la base ;
    - un employé ne peut changer que le statut d'une tâche créée par un autre ;
-   - la personne assignée doit être membre de l'onglet ;
-   - tâches et accès vont toujours dans un onglet final, jamais directement dans Transport.
+   - la personne assignée doit être membre de la section ;
+   - une tâche ne change de section que si l'on encadre les deux sections.
 3. **Droits colonne par colonne** : sur son profil, chacun ne peut modifier que son nom. `est_admin` et `actif` ne sont modifiables par aucun appel venant du navigateur.
 4. **La clé secrète ne quitte jamais le serveur.**
    - Elle n'est utilisée que dans `src/lib/supabase/admin.ts`. Ce fichier commence par `import "server-only"` : la compilation échoue s'il est importé par un composant du navigateur.

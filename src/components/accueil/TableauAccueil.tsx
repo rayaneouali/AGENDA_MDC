@@ -7,12 +7,11 @@ import { useContexte } from "@/components/fournisseurs/FournisseurContexte";
 import { useEditeurTache } from "@/components/taches/EditeurTache";
 import { useChangementsTaches } from "@/components/taches/useChangementsTaches";
 import { CarteTache } from "@/components/taches/CarteTache";
-import { Legende } from "@/components/taches/Marqueurs";
+import { Legende, PuceSection } from "@/components/taches/Marqueurs";
 import { supabaseNavigateur } from "@/lib/supabase/navigateur";
 import { tachesAccueil, type Accueil } from "@/lib/domaine/requetes";
 import { jourRelatif, versParis } from "@/lib/domaine/dates";
-import { ongletsCreables } from "@/lib/domaine/regles";
-import { ongletsFinaux } from "@/lib/domaine/onglets";
+import { sectionsCreables } from "@/lib/domaine/regles";
 import type { Tache } from "@/lib/domaine/types";
 
 function pluriel(n: number, un: string, plusieurs: string) {
@@ -43,7 +42,7 @@ export function TableauAccueil({ initial, prenom }: { initial: Accueil; prenom: 
   const ctx = useContexte();
   const { creer } = useEditeurTache();
   const [accueil, setAccueil] = useState(initial);
-  const montrerOnglet = ctx.moi.est_admin || ongletsFinaux(ctx.onglets).length > 1;
+  const montrerSection = ctx.moi.est_admin || ctx.sections.length > 1;
 
   const recharger = useCallback(async () => {
     try {
@@ -102,33 +101,33 @@ export function TableauAccueil({ initial, prenom }: { initial: Accueil; prenom: 
       </section>
 
       {/* Urgentes */}
-      <Section id="urgentes" titre="Urgentes" nombre={accueil.urgentes.length} teinte="#ff4d5e" sousTitre="Non terminées, à traiter en priorité.">
+      <Rubrique id="urgentes" titre="Urgentes" nombre={accueil.urgentes.length} teinte="#ff4d5e" sousTitre="Non terminées, à traiter en priorité.">
         {accueil.urgentes.length ? (
           <Grille>
             {accueil.urgentes.map((t, i) => (
-              <CarteTache key={t.id + t.modifie_le} tache={t} moment="jour" montrerOnglet={montrerOnglet} index={i} />
+              <CarteTache key={t.id + t.modifie_le} tache={t} moment="jour" montrerSection={montrerSection} index={i} />
             ))}
           </Grille>
         ) : (
           <Vide icone={<Coffee className="size-5" />}>Aucune urgence. Tout est sous contrôle.</Vide>
         )}
-      </Section>
+      </Rubrique>
 
       {/* Manquées */}
-      <Section id="manquees" titre="Manquées" nombre={accueil.manquees.length} teinte="#ff8f9a" sousTitre="L'heure est passée et la tâche est toujours « à faire ».">
+      <Rubrique id="manquees" titre="Manquées" nombre={accueil.manquees.length} teinte="#ff8f9a" sousTitre="L'heure est passée et la tâche est toujours « à faire ».">
         {accueil.manquees.length ? (
           <Grille>
             {accueil.manquees.map((t, i) => (
-              <CarteTache key={t.id + t.modifie_le} tache={t} moment="retard" montrerOnglet={montrerOnglet} index={i} />
+              <CarteTache key={t.id + t.modifie_le} tache={t} moment="retard" montrerSection={montrerSection} index={i} />
             ))}
           </Grille>
         ) : (
           <Vide icone={<Sparkles className="size-5" />}>Aucune tâche oubliée. Bravo.</Vide>
         )}
-      </Section>
+      </Rubrique>
 
       {/* Prochaines */}
-      <Section id="prochaines" titre="Prochaines tâches" nombre={accueil.prochaines.length} teinte="#8052ff" sousTitre="Aujourd'hui et les 7 jours suivants." legende>
+      <Rubrique id="prochaines" titre="Prochaines tâches" nombre={accueil.prochaines.length} teinte="#8052ff" sousTitre="Aujourd'hui et les 7 jours suivants." legende>
         {jours.length ? (
           <div className="space-y-10">
             {jours.map(([cle, taches]) => (
@@ -139,7 +138,7 @@ export function TableauAccueil({ initial, prenom }: { initial: Accueil; prenom: 
                 </h3>
                 <Grille>
                   {taches.map((t, i) => (
-                    <CarteTache key={t.id + t.modifie_le} tache={t} montrerOnglet={montrerOnglet} index={i} />
+                    <CarteTache key={t.id + t.modifie_le} tache={t} montrerSection={montrerSection} index={i} />
                   ))}
                 </Grille>
               </div>
@@ -148,19 +147,19 @@ export function TableauAccueil({ initial, prenom }: { initial: Accueil; prenom: 
         ) : (
           <Vide icone={<CalendarRange className="size-5" />}>
             Rien de prévu pour les 7 prochains jours.
-            {ongletsCreables(ctx).length > 0 && (
+            {sectionsCreables(ctx).length > 0 && (
               <button type="button" onClick={() => creer()} className="ml-2 font-medium text-iris-vif hover:underline">
                 Ajouter une tâche
               </button>
             )}
           </Vide>
         )}
-      </Section>
+      </Rubrique>
     </div>
   );
 }
 
-function Section({
+function Rubrique({
   id,
   titre,
   nombre,
@@ -192,10 +191,31 @@ function Section({
           </h2>
           <p className="mt-2 text-sm text-cendre">{sousTitre}</p>
         </div>
-        {legende && <Legende />}
+        {legende && (
+          <div className="flex flex-col gap-2 md:items-end">
+            <LegendeSections />
+            <Legende />
+          </div>
+        )}
       </div>
       {children}
     </section>
+  );
+}
+
+/** Couleurs des sections visibles (seulement quand on en voit plusieurs). */
+function LegendeSections() {
+  const ctx = useContexte();
+  if (ctx.sections.length < 2) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-brume">
+      {ctx.sections.map((s) => (
+        <span key={s.id} className="inline-flex items-center gap-2">
+          <PuceSection couleur={s.couleur} />
+          {s.nom}
+        </span>
+      ))}
+    </div>
   );
 }
 

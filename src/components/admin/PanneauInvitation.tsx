@@ -6,39 +6,37 @@ import { useNotifications } from "@/components/fournisseurs/Notifications";
 import { EnTetePanneau, Panneau } from "@/components/ui/Panneau";
 import { Rotor } from "@/components/ui/Chargement";
 import { inviter } from "@/lib/admin/actions";
-import { ongletsFinaux, ongletsPrincipaux, sousOnglets, teinteOnglet } from "@/lib/domaine/onglets";
-import type { Onglet, Role } from "@/lib/domaine/types";
-import { AccesOnglet } from "./AccesOnglet";
+import type { Role, Section } from "@/lib/domaine/types";
+import { SelecteurRole } from "./SelecteurRole";
 
-export function PanneauInvitation({ onglets, fermer }: { onglets: Onglet[]; fermer: () => void }) {
+export function PanneauInvitation({ sections, fermer }: { sections: Section[]; fermer: () => void }) {
   return (
     <Panneau fermer={fermer}>
-      {({ fermer: demanderFermeture, marquerSale }) => <Formulaire onglets={onglets} fermer={demanderFermeture} marquerSale={marquerSale} />}
+      {({ fermer: demanderFermeture, marquerSale }) => <Formulaire sections={sections} fermer={demanderFermeture} marquerSale={marquerSale} />}
     </Panneau>
   );
 }
 
 function Formulaire({
-  onglets,
+  sections,
   fermer,
   marquerSale,
 }: {
-  onglets: Onglet[];
+  sections: Section[];
   fermer: (forcer?: boolean) => void;
   marquerSale: (s: boolean) => void;
 }) {
   const { notifier } = useNotifications();
   const [email, setEmail] = useState("");
   const [nom, setNom] = useState("");
-  // Rôle choisi pour chaque onglet final (Rack, Poids lourd, Poids léger, TP).
-  const finaux = ongletsFinaux(onglets);
-  const [roles, setRoles] = useState<Record<string, Role | null>>(finaux.length === 1 ? { [finaux[0].id]: "employe" } : {});
+  // Rôle choisi pour chaque section (aucun accès par défaut, sauf s'il n'y a qu'une section).
+  const [roles, setRoles] = useState<Record<string, Role | null>>(sections.length === 1 ? { [sections[0].id]: "employe" } : {});
   const [erreur, setErreur] = useState<string | null>(null);
   const [envoi, demarrer] = useTransition();
 
   const acces = Object.entries(roles)
     .filter(([, r]) => r !== null)
-    .map(([ongletId, role]) => ({ ongletId, role: role as Role }));
+    .map(([sectionId, role]) => ({ sectionId, role: role as Role }));
 
   const modifier = <T,>(f: (v: T) => void) => (v: T) => {
     setErreur(null);
@@ -49,7 +47,7 @@ function Formulaire({
   function envoyer(e: React.FormEvent) {
     e.preventDefault();
     if (!email.trim()) return setErreur("Indiquez l'adresse email de la personne.");
-    if (!acces.length) return setErreur("Choisissez au moins un onglet et un rôle.");
+    if (!acces.length) return setErreur("Choisissez au moins une section et un rôle.");
     demarrer(async () => {
       const r = await inviter({ email, nom, acces });
       if (!r.ok) return setErreur(r.erreur);
@@ -94,37 +92,26 @@ function Formulaire({
         </label>
 
         <section className="mt-8">
-          <h3 className="etiquette mb-1 text-[0.68rem] text-cendre">Accès aux onglets</h3>
+          <h3 className="etiquette mb-1 text-[0.68rem] text-cendre">Accès aux sections</h3>
           <p className="mb-4 text-xs text-cendre">
-            <span className="text-safran">Employé</span> : voit ses tâches. <span className="text-iris-vif">Responsable</span> : voit et gère tout l&apos;onglet.
+            <span className="text-safran">Employé</span> : voit ses tâches. <span className="text-iris-vif">Responsable</span> : voit et gère toute la section.
           </p>
           <div className="divide-y divide-white/[0.06] rounded-[20px] border border-white/[0.07] bg-white/[0.02]">
-            {ongletsPrincipaux(onglets).map((o) => {
-              const enfants = sousOnglets(onglets, o.id);
-              return (
-                <div key={o.id} className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-start sm:justify-between">
-                  <span className="flex items-center gap-2.5 text-[0.95rem] sm:min-h-9">
-                    <span className="size-2 rounded-full" style={{ background: teinteOnglet(onglets, o) }} />
-                    {o.nom}
-                  </span>
-                  <div className="sm:w-[19rem]">
-                    <AccesOnglet
-                      principal={o}
-                      enfants={enfants}
-                      onglets={onglets}
-                      valeurs={roles}
-                      libelle="Rôle"
-                      enCours={() => false}
-                      onChange={(id, r) => {
-                        // « Tout Transport » : même rôle sur chaque sous-onglet.
-                        const cibles = enfants.length > 0 && id === o.id ? enfants.map((e) => e.id) : [id];
-                        modifier(setRoles)((p) => ({ ...p, ...Object.fromEntries(cibles.map((c) => [c, r])) }));
-                      }}
-                    />
-                  </div>
+            {sections.map((s) => (
+              <div key={s.id} className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+                <span className="flex items-center gap-2.5 text-[0.95rem]">
+                  <span className="size-2 rounded-full" style={{ background: s.couleur }} />
+                  {s.nom}
+                </span>
+                <div className="sm:w-[19rem]">
+                  <SelecteurRole
+                    libelle={`Rôle dans ${s.nom}`}
+                    valeur={roles[s.id] ?? null}
+                    onChange={(r) => modifier(setRoles)((p) => ({ ...p, [s.id]: r }))}
+                  />
                 </div>
-              );
-            })}
+              </div>
+            ))}
           </div>
         </section>
       </div>

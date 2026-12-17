@@ -15,18 +15,18 @@ export function couleurStatut(statut: Statut) {
   return STATUTS.find((s) => s.valeur === statut)?.couleur ?? "#bdbdbd";
 }
 
-export const ORIGINES: Record<Origine, { libelle: string; legende: string; couleur: string; hex: string }> = {
+/**
+ * Qui a créé la tâche. La couleur désigne la SECTION : une tâche créée par un
+ * employé se reconnaît à sa bordure en pointillés et à sa petite icône.
+ */
+export const ORIGINES: Record<Origine, { libelle: string; legende: string }> = {
   encadrement: {
     libelle: "Encadrement",
-    legende: "Ajoutée par l'admin ou un responsable",
-    couleur: "var(--color-iris)",
-    hex: "#8052ff",
+    legende: "Créée par l'admin ou un responsable",
   },
   employe: {
     libelle: "Employé",
-    legende: "Ajoutée par un employé",
-    couleur: "var(--color-safran)",
-    hex: "#ffb829",
+    legende: "Créée par un employé",
   },
 };
 

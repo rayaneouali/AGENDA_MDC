@@ -10,36 +10,27 @@ import { changerActivation, changerRole, renvoyerInvitation, type ResultatAdmin 
 import type { Equipe, Membre } from "@/lib/admin/equipe";
 import { versParis } from "@/lib/domaine/dates";
 import { nomAffiche } from "@/lib/domaine/libelles";
-import { ongletsPrincipaux, sousOnglets, teinteOnglet } from "@/lib/domaine/onglets";
 import type { Role } from "@/lib/domaine/types";
-import { AccesOnglet } from "./AccesOnglet";
 import { PanneauInvitation } from "./PanneauInvitation";
+import { SelecteurRole } from "./SelecteurRole";
 
 type Filtre = "tous" | "actifs" | "attente" | "desactives";
-/** ongletIds : un sous-onglet, ou tous ceux de Transport pour un changement « en 1 clic ». */
-type Changement = { type: "role"; profilId: string; ongletIds: string[]; role: Role | null } | { type: "actif"; profilId: string; actif: boolean };
+type Changement = { type: "role"; profilId: string; sectionId: string; role: Role | null } | { type: "actif"; profilId: string; actif: boolean };
 
 function appliquer(membres: Membre[], c: Changement): Membre[] {
   return membres.map((m) => {
     if (m.id !== c.profilId) return m;
     if (c.type === "actif") return { ...m, actif: c.actif };
     const acces = { ...m.acces };
-    for (const id of c.ongletIds) {
-      if (c.role === null) delete acces[id];
-      else acces[id] = c.role;
-    }
+    if (c.role === null) delete acces[c.sectionId];
+    else acces[c.sectionId] = c.role;
     return { ...m, acces };
   });
 }
 
 export function EspaceEquipe({ equipe }: { equipe: Equipe }) {
-  const { onglets, moiId } = equipe;
-  // Une colonne par onglet principal (Rack, Transport, TP) ; Transport regroupe ses sous-onglets.
-  const principaux = ongletsPrincipaux(onglets);
-  const finauxDe = (id: string) => {
-    const enfants = sousOnglets(onglets, id);
-    return enfants.length > 0 ? enfants.map((e) => e.id) : [id];
-  };
+  // Une colonne par section (Opérationnel, Bureau, Projets parallèles).
+  const { sections, moiId } = equipe;
   const { notifier } = useNotifications();
   const [membres, appliquerOptimiste] = useOptimistic(equipe.membres, appliquer);
   const [, demarrer] = useTransition();
@@ -78,8 +69,8 @@ export function EspaceEquipe({ equipe }: { equipe: Equipe }) {
     });
   }
 
-  const roleChange = (m: Membre, ongletId: string, role: Role | null) =>
-    executer(`${m.id}:${ongletId}`, { type: "role", profilId: m.id, ongletIds: finauxDe(ongletId), role }, () => changerRole(m.id, ongletId, role));
+  const roleChange = (m: Membre, sectionId: string, role: Role | null) =>
+    executer(`${m.id}:${sectionId}`, { type: "role", profilId: m.id, sectionId, role }, () => changerRole(m.id, sectionId, role));
 
   const activation = (m: Membre, actif: boolean) => {
     setConfirmation(null);
@@ -88,7 +79,7 @@ export function EspaceEquipe({ equipe }: { equipe: Equipe }) {
 
   const renvoyer = (m: Membre) => executer(`${m.id}:invitation`, null, () => renvoyerInvitation(m.id));
 
-  const colonnes = `minmax(17rem,1.3fr) repeat(${principaux.length}, minmax(15.5rem,1fr)) 14rem`;
+  const colonnes = `minmax(17rem,1.3fr) repeat(${sections.length}, minmax(15.5rem,1fr)) 14rem`;
 
   return (
     <div className="animate-apparition">
@@ -105,7 +96,7 @@ export function EspaceEquipe({ equipe }: { equipe: Equipe }) {
             {compte.attente > 0 && <> · {compte.attente} invitation{compte.attente > 1 ? "s" : ""} en attente</>}
             {compte.desactives > 0 && <> · {compte.desactives} désactivé{compte.desactives > 1 ? "s" : ""}</>}
             {" · "}
-            {principaux.length} onglet{principaux.length > 1 ? "s" : ""}
+            {sections.length} section{sections.length > 1 ? "s" : ""}
           </p>
         </div>
         <button type="button" onClick={() => setInvitation(true)} className="bouton-principal self-start md:self-auto">
@@ -149,14 +140,14 @@ export function EspaceEquipe({ equipe }: { equipe: Equipe }) {
 
       {/* Tableau (ordinateur) */}
       <div className="hidden overflow-x-auto rounded-[24px] border border-white/[0.07] bg-nuit-1/80 md:block">
-        <div style={{ minWidth: `calc(17rem + ${principaux.length} * 15.5rem + 14rem + ${principaux.length + 1}rem + 3rem)` }}>
+        <div style={{ minWidth: `calc(17rem + ${sections.length} * 15.5rem + 14rem + ${sections.length + 1}rem + 3rem)` }}>
           <div className="grid items-center gap-4 border-b border-white/[0.06] px-6 py-4" style={{ gridTemplateColumns: colonnes }}>
             <span className="etiquette text-[0.66rem] text-cendre">Personne</span>
-            {principaux.map((o) => (
-              <span key={o.id} className="etiquette flex items-center gap-2 text-[0.66rem] text-brume">
-                <span className="size-2 rounded-full" style={{ background: teinteOnglet(onglets, o) }} />
-                {o.nom}
-                <span className="font-normal tracking-normal text-[#5f5f66]">{membres.filter((m) => finauxDe(o.id).some((id) => m.acces[id])).length}</span>
+            {sections.map((s) => (
+              <span key={s.id} className="etiquette flex items-center gap-2 text-[0.66rem] text-brume">
+                <span className="size-2 rounded-full" style={{ background: s.couleur }} />
+                {s.nom}
+                <span className="font-normal tracking-normal text-[#5f5f66]">{membres.filter((m) => m.acces[s.id]).length}</span>
               </span>
             ))}
             <span className="etiquette text-right text-[0.66rem] text-cendre">Compte</span>
@@ -172,21 +163,18 @@ export function EspaceEquipe({ equipe }: { equipe: Equipe }) {
               style={{ gridTemplateColumns: colonnes }}
             >
               <Identite m={m} moi={m.id === moiId} />
-              {principaux.map((o) =>
+              {sections.map((s) =>
                 m.est_admin ? (
-                  <span key={o.id} className="text-xs text-cendre">
+                  <span key={s.id} className="text-xs text-cendre">
                     Accès complet (admin)
                   </span>
                 ) : (
-                  <AccesOnglet
-                    key={o.id}
-                    principal={o}
-                    enfants={sousOnglets(onglets, o.id)}
-                    onglets={onglets}
-                    valeurs={m.acces}
-                    libelle={`Rôle de ${nomAffiche(m)}`}
-                    enCours={(id) => enCours === `${m.id}:${id}`}
-                    onChange={(id, r) => roleChange(m, id, r)}
+                  <SelecteurRole
+                    key={s.id}
+                    libelle={`Rôle de ${nomAffiche(m)} dans ${s.nom}`}
+                    valeur={m.acces[s.id] ?? null}
+                    enCours={enCours === `${m.id}:${s.id}`}
+                    onChange={(r) => roleChange(m, s.id, r)}
                   />
                 ),
               )}
@@ -213,20 +201,17 @@ export function EspaceEquipe({ equipe }: { equipe: Equipe }) {
             <Identite m={m} moi={m.id === moiId} />
             {!m.est_admin && (
               <div className="mt-4 space-y-3">
-                {principaux.map((o) => (
-                  <div key={o.id}>
+                {sections.map((s) => (
+                  <div key={s.id}>
                     <span className="mb-1.5 flex items-center gap-2 text-xs text-cendre">
-                      <span className="size-1.5 rounded-full" style={{ background: teinteOnglet(onglets, o) }} />
-                      {o.nom}
+                      <span className="size-1.5 rounded-full" style={{ background: s.couleur }} />
+                      {s.nom}
                     </span>
-                    <AccesOnglet
-                      principal={o}
-                      enfants={sousOnglets(onglets, o.id)}
-                      onglets={onglets}
-                      valeurs={m.acces}
-                      libelle={`Rôle de ${nomAffiche(m)}`}
-                      enCours={(id) => enCours === `${m.id}:${id}`}
-                      onChange={(id, r) => roleChange(m, id, r)}
+                    <SelecteurRole
+                      libelle={`Rôle de ${nomAffiche(m)} dans ${s.nom}`}
+                      valeur={m.acces[s.id] ?? null}
+                      enCours={enCours === `${m.id}:${s.id}`}
+                      onChange={(r) => roleChange(m, s.id, r)}
                     />
                   </div>
                 ))}
@@ -257,7 +242,7 @@ export function EspaceEquipe({ equipe }: { equipe: Equipe }) {
         supprimés : un compte désactivé ne peut plus se connecter et ne voit plus rien, mais ses tâches restent.
       </p>
 
-      {invitation && <PanneauInvitation onglets={onglets} fermer={() => setInvitation(false)} />}
+      {invitation && <PanneauInvitation sections={sections} fermer={() => setInvitation(false)} />}
     </div>
   );
 }

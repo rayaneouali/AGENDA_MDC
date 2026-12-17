@@ -25,43 +25,24 @@ export function normaliserNom(v: unknown): string | null {
   return nom ? nom.slice(0, 80) : null;
 }
 
-export type AccesDemande = { ongletId: string; role: Role };
+export type AccesDemande = { sectionId: string; role: Role };
 
-/**
- * Transforme les accès demandés en accès réels, sur des onglets finaux :
- * un accès « Transport » devient le même rôle sur Poids lourd ET Poids léger.
- * Un choix fait directement sur un sous-onglet l'emporte sur celui du parent.
- * Renvoie null si un onglet demandé n'existe pas.
- */
-export function developperAcces(
-  demandes: AccesDemande[],
-  onglets: { id: string; parent_id: string | null }[],
-): AccesDemande[] | null {
-  const parOnglet = new Map<string, AccesDemande>();
-  const directs = new Set<string>();
-  for (const d of demandes) {
-    if (!onglets.some((o) => o.id === d.ongletId)) return null;
-    const enfants = onglets.filter((o) => o.parent_id === d.ongletId);
-    if (enfants.length === 0) {
-      parOnglet.set(d.ongletId, d);
-      directs.add(d.ongletId);
-    } else {
-      for (const e of enfants) if (!directs.has(e.id)) parOnglet.set(e.id, { ongletId: e.id, role: d.role });
-    }
-  }
-  return [...parOnglet.values()];
+/** Vrai si chaque section demandée existe en base. */
+export function sectionsConnues(demandes: AccesDemande[], sections: { id: string }[]) {
+  return demandes.every((d) => sections.some((s) => s.id === d.sectionId));
 }
 
+/** Accès demandés à l'invitation : au moins un, sans doublon, rôles employé / responsable uniquement. */
 export function validerAcces(v: unknown): AccesDemande[] | null {
   if (!Array.isArray(v) || v.length === 0 || v.length > 50) return null;
   const vus = new Set<string>();
   const res: AccesDemande[] = [];
   for (const a of v) {
-    const ongletId = (a as AccesDemande)?.ongletId;
+    const sectionId = (a as AccesDemande)?.sectionId;
     const role = (a as AccesDemande)?.role;
-    if (!estUuid(ongletId) || !estRole(role) || vus.has(ongletId)) return null;
-    vus.add(ongletId);
-    res.push({ ongletId, role });
+    if (!estUuid(sectionId) || !estRole(role) || vus.has(sectionId)) return null;
+    vus.add(sectionId);
+    res.push({ sectionId, role });
   }
   return res;
 }

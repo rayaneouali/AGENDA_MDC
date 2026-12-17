@@ -3,14 +3,14 @@
 import { Plus } from "lucide-react";
 import { clsx } from "clsx";
 import { useContexte } from "@/components/fournisseurs/FournisseurContexte";
-import { ongletsCreables } from "@/lib/domaine/regles";
+import { sectionsCreables } from "@/lib/domaine/regles";
 import { useEditeurTache } from "./EditeurTache";
 
 /** « + Nouvelle tâche » : bouton d'en-tête (ordinateur) ou bouton flottant (téléphone). */
 export function BoutonNouvelleTache({ flottant = false }: { flottant?: boolean }) {
   const ctx = useContexte();
   const { creer } = useEditeurTache();
-  if (ongletsCreables(ctx).length === 0) return null;
+  if (sectionsCreables(ctx).length === 0) return null;
 
   if (flottant) {
     return (
