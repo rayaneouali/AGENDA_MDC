@@ -15,6 +15,7 @@ Document destiné à la personne (ou à l'agent) qui reprend le projet pour l'h�
 | Autres bibliothèques | FullCalendar 7, Tailwind CSS 4, Framer Motion (`motion`), React Three Fiber + three.js (décor 3D de la connexion et de l'accueil) |
 | Node.js | **20.9 ou plus récent** |
 | État | Terminé et vérifié : 101 tests pgTAP (règles d'accès), 84 tests Vitest, lint, typecheck et build sans erreur |
+| Hébergement choisi | **Supabase Cloud** pour la base et les comptes (région européenne) ; le VPS n'héberge que l'application Next.js |
 
 Ce dépôt est **indépendant** de l'agenda multisecteur (dépôt `mon_projet`) : rien à déployer de ce côté.
 
@@ -131,7 +132,20 @@ Le script lit `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SECRET_KEY` et `NEXT_PUBLIC_
 
 ---
 
-## 7. Vérifications après le déploiement
+## 7. Serveur partagé : protéger la clé secrète
+
+D'autres personnes ont accès au VPS. Avec Supabase Cloud, les données ne sont pas stockées sur le VPS, mais le fichier d'environnement de l'application contient `SUPABASE_SECRET_KEY`, qui **ignore toutes les règles RLS** : quiconque la lit peut lire et modifier toutes les données. Donc :
+
+- faire tourner l'application sous un **utilisateur système dédié**, propriétaire du dossier de l'application ;
+- fichier d'environnement en `chmod 600`, lisible par ce seul utilisateur, jamais dans le dépôt ;
+- les autres comptes du VPS ne doivent avoir ni `sudo`, ni appartenance au groupe `docker` (équivalent à `root`) ; un compte `root` peut tout lire, aucune règle de fichier ne l'en empêche ;
+- accès GitHub par **clé de déploiement SSH en lecture seule**, propre à ce dépôt ;
+- ne jamais coller de clé dans une conversation : écrire les valeurs directement dans le fichier sur le serveur ;
+- en cas de doute sur une fuite : régénérer la clé secrète dans Supabase (*Project Settings* → *API Keys*) puis redémarrer l'application.
+
+---
+
+## 8. Vérifications après le déploiement
 
 1. `https://<domaine>/` renvoie vers `/connexion`, qui s'affiche (avec le décor 3D).
 2. L'admin se connecte, ouvre **Équipe**, invite une adresse de test : l'email arrive, le lien ouvre la page de choix du mot de passe sur le **bon domaine**.
@@ -142,10 +156,10 @@ Le script lit `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SECRET_KEY` et `NEXT_PUBLIC_
 
 ---
 
-## 8. Décisions qui restent à prendre (hors du code)
+## 9. Décisions qui restent à prendre (hors du code)
 
-- **Supabase Cloud** (le plus simple ; offre gratuite mise en pause après une semaine sans activité) ou **Supabase auto-hébergé** sur le VPS (docker-compose officiel, plus lourd en mémoire, sauvegardes à organiser soi-même).
+- ~~Supabase Cloud ou auto-hébergé~~ : **Supabase Cloud** (choisi). Attention : l'offre gratuite met le projet en pause après une semaine sans aucune activité.
 - Nom de domaine et certificat HTTPS.
 - Fournisseur SMTP.
-- Sauvegardes de la base (`npx supabase db dump --data-only -f sauvegarde.sql` sur Cloud ; `pg_dump` planifié en auto-hébergé).
+- Sauvegardes de la base : l'offre gratuite n'en fournit pas de téléchargeables ; prévoir `npx supabase db dump --data-only -f sauvegarde.sql` à intervalle régulier, stocké hors du VPS partagé.
 - Éventuellement : intégration continue (lint, typecheck, tests, build à chaque push) et supervision.
