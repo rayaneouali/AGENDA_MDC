@@ -8,6 +8,8 @@
 
 Une nouvelle section s'ajoute avec **une seule ligne en base**.
 
+> Héberger l'application sur un serveur : voir **[PASSATION.md](PASSATION.md)** (architecture, variables, base de données, réglages d'authentification, vérifications).
+
 - **Accueil** : tâches urgentes non terminées, tâches manquées et tâches des 7 prochains jours, avec un changement de statut en un clic. Les compteurs s'animent et montrent la part de chaque section.
 - **Un calendrier par section** : vues Jour, Semaine, Mois et Liste, création d'une tâche en sélectionnant un créneau (2 clics : le créneau, puis « Ajouter la tâche »).
   - **Aperçu au survol** (ordinateur) : toute la tâche d'un coup d'œil, sans l'ouvrir.
