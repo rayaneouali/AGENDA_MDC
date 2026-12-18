@@ -3,7 +3,7 @@ import { supabaseServeur } from "@/lib/supabase/serveur";
 import { tachesAccueil } from "@/lib/domaine/requetes";
 import { nomAffiche } from "@/lib/domaine/libelles";
 import { TableauAccueil } from "@/components/accueil/TableauAccueil";
-import { ChampParticules } from "@/components/decor/ChampParticules";
+import { DecorRayonnage } from "@/components/decor/rayonnage/DecorRayonnage";
 
 export default async function PageAccueil() {
   const ctx = await chargerContexte();
@@ -13,18 +13,11 @@ export default async function PageAccueil() {
 
   return (
     <div className="relative isolate">
-      {/* Décor : poids lourd interactif sur ordinateur, dérive discrète sur téléphone. */}
-      <ChampParticules
-        variante="camion"
-        centre={{ x: 0.79, y: 0.42 }}
-        rayon={0.205}
-        densite={1.6}
-        className="pointer-events-none absolute -top-28 left-1/2 -z-10 hidden h-[700px] w-screen -translate-x-1/2 [mask-image:linear-gradient(180deg,transparent_6%,#000_20%,#000_64%,transparent_86%)] md:block"
-      />
-      <ChampParticules
-        variante="ambiant"
-        densite={0.6}
-        className="pointer-events-none absolute -top-24 left-1/2 -z-10 h-[620px] w-screen -translate-x-1/2 opacity-70 [mask-image:linear-gradient(180deg,#000_40%,transparent)] md:hidden"
+      {/* Décor : des rayonnages en 3D, les lisses aux couleurs de mes sections (affiche fixe si l'appareil demande moins d'animations). */}
+      <DecorRayonnage
+        vue="facade"
+        couleurs={ctx.sections.map((s) => s.couleur)}
+        className="absolute -right-10 -top-6 -z-10 h-[220px] w-[72%] opacity-35 [mask-image:radial-gradient(ellipse_62%_75%_at_62%_45%,#000_45%,transparent_100%)] md:-right-8 md:-top-14 md:h-[440px] md:w-[48%] md:opacity-100"
       />
       <TableauAccueil initial={accueil} prenom={prenom} />
     </div>

@@ -1,4 +1,4 @@
-import { ChampParticules } from "@/components/decor/ChampParticules";
+import { DecorRayonnage } from "@/components/decor/rayonnage/DecorRayonnage";
 import { Logo } from "@/components/marque/Logo";
 import { LogoVivant } from "@/components/marque/LogoVivant";
 
@@ -6,12 +6,11 @@ import { LogoVivant } from "@/components/marque/LogoVivant";
 export default function LayoutPleinEcran({ children }: { children: React.ReactNode }) {
   return (
     <div className="relative isolate min-h-dvh overflow-hidden bg-vide">
-      <ChampParticules
-        className="absolute inset-0 -z-10 h-full w-full"
-        centre={{ x: 0.74, y: 0.45 }}
-        rayon={0.27}
-        centreMobile={{ x: 0.62, y: 0.17 }}
-        rayonMobile={0.3}
+      {/* Décor : des rayonnages en 3D (une allée sur téléphone) (affiche fixe si l'appareil demande moins d'animations). */}
+      <DecorRayonnage
+        vue="facade"
+        vueLegere="allee"
+        className="absolute inset-x-0 top-0 -z-10 h-[36vh] opacity-70 [mask-image:linear-gradient(180deg,#000_40%,transparent)] md:opacity-100 md:inset-y-0 md:left-auto md:right-0 md:h-full md:w-[56%] md:[mask-image:linear-gradient(90deg,transparent_8%,#000_40%)]"
       />
       {/* Voile pour garder le texte lisible par-dessus les particules */}
       <div className="pointer-events-none absolute inset-0 -z-10 bg-[linear-gradient(180deg,transparent_0%,rgb(0_0_0/0.55)_26%,#000_44%)] md:bg-[linear-gradient(90deg,#000_0%,rgb(0_0_0/0.9)_38%,transparent_62%)]" />
@@ -30,7 +29,7 @@ export default function LayoutPleinEcran({ children }: { children: React.ReactNo
         </div>
       </main>
 
-      {/* Grand écran : le logo vivant dans le coin, sous la planète de particules. */}
+      {/* Grand écran : le logo vivant dans le coin, sous les rayonnages. */}
       <div className="absolute bottom-8 right-10 hidden md:block">
         <LogoVivant delai={1200} className="text-[1.05rem] text-brume" />
       </div>

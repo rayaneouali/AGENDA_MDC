@@ -16,6 +16,7 @@ Une nouvelle section s'ajoute avec **une seule ligne en base**.
 - **Tâches** : titre et heure obligatoires ; fin, véhicule, client, adresse (avec lien itinéraire), statut, badge **URGENT** et personne assignée en option.
 - **Équipe** (admin) : inviter par email, donner un rôle dans chaque section en un clic, retirer un accès, désactiver ou réactiver un compte.
 - **Animations discrètes** : en passant d'un calendrier à l'autre, la page arrive du côté où l'on va, avec une lueur de la couleur de la section ; les tâches apparaissent en cascade quand on change de période ; sur l'accueil, une tâche terminée s'efface et les autres glissent à sa place. Le calendrier reste en 2D. Le réglage « Réduire les animations » du téléphone ou de l'ordinateur est respecté.
+- **Décor 3D** (connexion et accueil seulement, jamais derrière le calendrier) : des rayonnages dont les lisses ont les couleurs des sections, un petit drone d'inventaire qui fait briller les cartons à son passage et des palettes qui entrent et sortent des emplacements. La 3D n'est téléchargée qu'une fois la page affichée, en version allégée sur téléphone (moins de travées, 30 images/s), et elle s'arrête dès qu'elle sort de l'écran. Avec « Réduire les animations » ou sans WebGL, une image fixe la remplace.
 - Interface en français, heures de **Paris** (même sur un téléphone réglé sur un autre fuseau), installable sur l'écran d'accueil du téléphone.
 
 ### Le code visuel des tâches
@@ -32,7 +33,7 @@ Chaque information a son propre repère, pour qu'aucun ne se confonde avec la co
 
 Le rouge et l'ambre ne sont jamais utilisés comme couleur de section.
 
-Technique : Next.js 16 (App Router) + TypeScript, Supabase (Postgres, Auth, RLS), FullCalendar, Tailwind CSS, Framer Motion (`motion`). Le tout tient dans l'offre gratuite de Supabase.
+Technique : Next.js 16 (App Router) + TypeScript, Supabase (Postgres, Auth, RLS), FullCalendar, Tailwind CSS, Framer Motion (`motion`), React Three Fiber (three.js). Le tout tient dans l'offre gratuite de Supabase.
 
 ---
 
@@ -390,7 +391,8 @@ scripts/creer-admin.mjs       création du premier admin
 src/
   proxy.ts                    renvoie vers /connexion quand on n'est pas connecté
   app/                        les pages : accueil, global, section/[slug], admin, profil, connexion…
-  components/                 l'interface : calendrier, tâches, accueil, admin, décor
+  components/                 l'interface : calendrier, tâches, accueil, admin, animations
+  components/decor/rayonnage/ le décor 3D (scène, image fixe, chargement à la demande)
   components/marque/          logo de l'appli, crédit « designed by RAYN STUDIO » (RaynStudio) et logo vivant (LogoVivant)
   lib/supabase/
     navigateur.ts, serveur.ts    clients avec la session de la personne (soumis à la RLS)
