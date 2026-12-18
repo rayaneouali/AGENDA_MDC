@@ -163,3 +163,44 @@ D'autres personnes ont accès au VPS. Avec Supabase Cloud, les données ne sont 
 - Fournisseur SMTP.
 - Sauvegardes de la base : l'offre gratuite n'en fournit pas de téléchargeables ; prévoir `npx supabase db dump --data-only -f sauvegarde.sql` à intervalle régulier, stocké hors du VPS partagé.
 - Éventuellement : intégration continue (lint, typecheck, tests, build à chaque push) et supervision.
+
+---
+
+## 10. Plan validé pour le serveur Gleamly (réponses au plan proposé)
+
+Le plan de déploiement proposé (clé de déploiement, Caddy, systemd, migrations, SMTP OVH, sauvegardes) est **validé**, avec les décisions et corrections ci-dessous. Une fois le dépôt cloné, tout peut être installé sans nouvelle validation, sauf les étapes que seul Rayane peut faire (fin de section).
+
+### Décisions
+
+| Question | Décision |
+| --- | --- |
+| Domaine | `mdc.gleamly.fr` (déjà couvert par la règle DNS `*.gleamly.fr`, via Cloudflare) |
+| Utilisateur qui fait tourner l'appli | **`mdc`, dédié**, sans shell ni sudo. `deploy` lance seulement `deployer.sh`, qui fait `git pull`, `npm ci` et `npm run build` **en tant que `mdc`** (`sudo -u mdc`) : le fichier d'environnement reste en 600, lisible par `mdc` seul. |
+| Boîte `agenda@gleamly.fr` (OVH, 2,70 €/mois) | **Oui**, à noter dans le JOURNAL. Indispensable : sans SMTP perso, Supabase n'envoie qu'aux membres du projet, donc aucune invitation ne partirait. |
+| Copie des sauvegardes hors du serveur | **Non.** Sauvegardes dans `/var/backups/agenda-mdc/` (pg_dump chaque nuit à 3h50 via le pooler, `postgresql-client-17`, 14 jours, chmod 600). |
+
+### Corrections au plan
+
+- **Email OTP expiration : `86400` s (24 h)**, pas 3600 : une invitation doit rester valable une journée.
+- **Modèles d'e-mails** : l'appli n'en utilise que deux (inscriptions fermées, pas de lien magique). Reprendre ceux du dépôt sans les réécrire : leurs liens sont déjà au bon format (`{{ .SiteURL }}/auth/confirmer?token_hash={{ .TokenHash }}&type=invite` ou `type=recovery`).
+  - « Invite user » : `supabase/templates/invitation.html`, sujet « Vous êtes invité·e sur TEAMLINK » ;
+  - « Reset password » : `supabase/templates/mot-de-passe.html`, sujet « TEAMLINK : réinitialisation de votre mot de passe ».
+- **URL** : Site URL `https://mdc.gleamly.fr`, Redirect URLs `https://mdc.gleamly.fr/**`. `NEXT_PUBLIC_SITE_URL=https://mdc.gleamly.fr` (sans `/` final).
+- **systemd** : avec `ProtectSystem=strict`, ajouter `ReadWritePaths=/opt/agenda-mdc/app/.next` (Next écrit dans `.next/cache` à l'exécution). Lancer `next start -H 127.0.0.1 -p 3001` directement (le script `npm start` ne fixe pas l'hôte). Le build demande environ 1,5 à 2 Go de mémoire : ne pas le lancer sous la limite mémoire du service.
+- **Caddy** : l'appli envoie déjà `X-Frame-Options: DENY`, `X-Content-Type-Options`, `Referrer-Policy` et `Permissions-Policy`. Ajouter HSTS, sans envoyer d'autres valeurs pour ces quatre en-têtes. Garder le même mode SSL Cloudflare que `maquettes.gleamly.fr` (Full strict).
+- **Contrôle de la clé secrète** après chaque build (aucune occurrence dans `.next/static`, aucune variable secrète préfixée `NEXT_PUBLIC_`) : garder tel que prévu.
+- **Après les migrations**, vérifier :
+  - les 4 tables (`sections`, `profils`, `acces_sections`, `taches`), RLS activée ;
+  - 3 lignes dans `sections` ;
+  - `taches` dans la publication `supabase_realtime`.
+- **Premier admin**, une fois le SMTP en place : `npm run creer-admin -- <adresse de Rayane> "Rayane Ouali"`, en tant que `mdc`, avec l'environnement de production (demander l'adresse à Rayane). Si les e-mails ne partent pas encore, utiliser `--mot-de-passe` et laisser Rayane saisir le mot de passe lui-même.
+
+### Ce que seul Rayane peut faire (à lui présenter en une seule liste, dans l'ordre)
+
+1. Ajouter la clé de déploiement du VPS sur ce dépôt (Settings › Deploy keys, lecture seule, empreinte `SHA256:nJFaXhMvNvyCSP8evr+v09zHjhkXT8Bl7Sr/aOc5xEI`).
+2. Créer le projet Supabase Cloud en région Europe.
+3. Saisir lui-même, sur le serveur, les clés dans `/etc/agenda-mdc/app.env` et le mot de passe de la base dans son fichier en 600. Ne jamais les coller dans une conversation.
+4. Régler l'authentification dans le tableau de bord Supabase (section 5, corrigée ci-dessus).
+5. Créer la boîte `agenda@gleamly.fr`, si l'API OVH ne permet pas de le faire depuis le serveur.
+
+Tout le reste se fait sans repasser par lui. Terminer par les vérifications de la section 8, puis par un compte rendu court.
