@@ -49,6 +49,8 @@ export type SaisieTache = {
   adresse: string | null;
   /** Chef d'équipe (section Opérationnel seulement). */
   chef_equipe: string | null;
+  /** Observations libres (toutes les sections). */
+  observations: string | null;
   statut: Statut;
   urgente: boolean;
   assignee_id: string | null;

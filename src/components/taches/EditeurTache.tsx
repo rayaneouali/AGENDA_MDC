@@ -3,7 +3,7 @@
 import { createContext, use, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { clsx } from "clsx";
-import { CalendarClock, Car, Check, ExternalLink, HardHat, MapPin, Navigation, Trash2, UserRound, X, Zap } from "lucide-react";
+import { CalendarClock, Car, Check, ExternalLink, HardHat, MapPin, Navigation, NotebookPen, Trash2, UserRound, X, Zap } from "lucide-react";
 import { aChefEquipe } from "@/lib/domaine/chef-equipe";
 import { useContexte } from "@/components/fournisseurs/FournisseurContexte";
 import { useNotifications } from "@/components/fournisseurs/Notifications";
@@ -106,6 +106,7 @@ type Valeurs = {
   client: string;
   adresse: string;
   chefEquipe: string;
+  observations: string;
   statut: Statut;
   urgente: boolean;
   assigneeId: string;
@@ -134,6 +135,7 @@ function valeursInitiales(ouverture: Ouverture, ctx: Contexte, sectionCourante: 
       client: t.client ?? "",
       adresse: t.adresse ?? "",
       chefEquipe: t.chef_equipe ?? "",
+      observations: t.observations ?? "",
       statut: t.statut,
       urgente: t.urgente,
       assigneeId: t.assignee_id ?? "",
@@ -158,6 +160,7 @@ function valeursInitiales(ouverture: Ouverture, ctx: Contexte, sectionCourante: 
     client: "",
     adresse: "",
     chefEquipe: "",
+    observations: "",
     statut: "a_faire",
     urgente: false,
     // Un employé crée d'abord pour lui-même ; l'encadrement choisit.
@@ -257,6 +260,7 @@ function Formulaire({
       client: v.client.trim() || null,
       adresse: v.adresse.trim() || null,
       // Seulement dans Opérationnel : ailleurs (ou si la tâche change de section), la case est vidée.
+      observations: v.observations.trim() || null,
       chef_equipe: aChefEquipe(ctx.sections.find((s) => s.id === v.sectionId)) ? v.chefEquipe.trim() || null : null,
       statut: v.statut,
       urgente: v.urgente,
@@ -471,6 +475,20 @@ function Formulaire({
             <ChampIcone icone={<MapPin className="size-4" />} libelle="Adresse" valeur={v.adresse} onChange={(x) => maj("adresse", x)} placeholder="Adresse" />
             {v.adresse.trim() && <LienItineraire adresse={v.adresse} className="mt-2" />}
           </div>
+          <label className="relative mt-2 block">
+            <span className="sr-only">Observations</span>
+            <span className="pointer-events-none absolute left-4 top-[1.05rem] text-cendre">
+              <NotebookPen className="size-4" />
+            </span>
+            <textarea
+              value={v.observations}
+              onChange={(e) => maj("observations", e.target.value)}
+              placeholder="Observations"
+              maxLength={2000}
+              rows={4}
+              className="champ min-h-28 resize-y py-3.5 pl-11 leading-relaxed"
+            />
+          </label>
         </Rubrique>
 
         {tache && <MetaTache tache={tache} />}
@@ -610,7 +628,7 @@ function Lecture({
           )}
         </Rubrique>
 
-        {(tache.vehicule || tache.client || tache.adresse || tache.chef_equipe) && (
+        {(tache.vehicule || tache.client || tache.adresse || tache.chef_equipe || tache.observations) && (
           <Rubrique libelle="Détails">
             <dl className="divide-y divide-white/[0.06] rounded-[18px] border border-white/[0.07] bg-white/[0.02]">
               {tache.vehicule && <LigneDetail icone={<Car className="size-4" />} libelle="Véhicule" valeur={tache.vehicule} />}
@@ -620,6 +638,9 @@ function Lecture({
                 <LigneDetail icone={<MapPin className="size-4" />} libelle="Adresse" valeur={tache.adresse}>
                   <LienItineraire adresse={tache.adresse} className="mt-2" />
                 </LigneDetail>
+              )}
+              {tache.observations && (
+                <LigneDetail icone={<NotebookPen className="size-4" />} libelle="Observations" valeur={tache.observations} multiligne />
               )}
             </dl>
           </Rubrique>
@@ -714,13 +735,26 @@ function PastillePersonne({
   );
 }
 
-function LigneDetail({ icone, libelle, valeur, children }: { icone: React.ReactNode; libelle: string; valeur: string; children?: React.ReactNode }) {
+function LigneDetail({
+  icone,
+  libelle,
+  valeur,
+  multiligne = false,
+  children,
+}: {
+  icone: React.ReactNode;
+  libelle: string;
+  valeur: string;
+  /** Garde les retours à la ligne (observations). */
+  multiligne?: boolean;
+  children?: React.ReactNode;
+}) {
   return (
     <div className="flex gap-3 px-4 py-3">
       <span className="mt-0.5 text-cendre">{icone}</span>
       <div className="min-w-0 flex-1">
         <dt className="text-xs text-cendre">{libelle}</dt>
-        <dd className="break-words text-[0.95rem]">{valeur}</dd>
+        <dd className={clsx("break-words text-[0.95rem]", multiligne && "whitespace-pre-line leading-relaxed")}>{valeur}</dd>
         {children}
       </div>
     </div>

@@ -189,3 +189,7 @@ from (values
 -- Chef d'équipe sur quelques tâches de la section Opérationnel.
 update public.taches set chef_equipe = 'Karim Benali'
   where titre = 'Montage racks allée C';
+
+-- Observations sur une tâche de démonstration.
+update public.taches set observations = E'Accès par le quai 2.\nPrévoir des gants et le transpalette.'
+  where titre = 'Montage racks allée C';
