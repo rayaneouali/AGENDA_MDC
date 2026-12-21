@@ -12,6 +12,9 @@ export const metadata: Metadata = {
   authors: [{ name: STUDIO }],
   creator: STUDIO,
   appleWebApp: { capable: true, title: NOM_APPLI, statusBarStyle: "black-translucent" },
+  // Next n'écrit plus que « mobile-web-app-capable » : les iPhone d'avant iOS 16.4 ont besoin de
+  // l'ancienne balise pour ouvrir l'appli installée en plein écran (les récents lisent le manifeste).
+  other: { "apple-mobile-web-app-capable": "yes" },
   formatDetection: { telephone: false },
 };
 
