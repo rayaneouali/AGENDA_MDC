@@ -3,7 +3,8 @@
 import { createContext, use, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { clsx } from "clsx";
-import { CalendarClock, Car, Check, ExternalLink, MapPin, Navigation, Trash2, UserRound, X, Zap } from "lucide-react";
+import { CalendarClock, Car, Check, ExternalLink, HardHat, MapPin, Navigation, Trash2, UserRound, X, Zap } from "lucide-react";
+import { aChefEquipe } from "@/lib/domaine/chef-equipe";
 import { useContexte } from "@/components/fournisseurs/FournisseurContexte";
 import { useNotifications } from "@/components/fournisseurs/Notifications";
 import { Avatar } from "@/components/ui/Avatar";
@@ -104,6 +105,7 @@ type Valeurs = {
   vehicule: string;
   client: string;
   adresse: string;
+  chefEquipe: string;
   statut: Statut;
   urgente: boolean;
   assigneeId: string;
@@ -131,6 +133,7 @@ function valeursInitiales(ouverture: Ouverture, ctx: Contexte, sectionCourante: 
       vehicule: t.vehicule ?? "",
       client: t.client ?? "",
       adresse: t.adresse ?? "",
+      chefEquipe: t.chef_equipe ?? "",
       statut: t.statut,
       urgente: t.urgente,
       assigneeId: t.assignee_id ?? "",
@@ -154,6 +157,7 @@ function valeursInitiales(ouverture: Ouverture, ctx: Contexte, sectionCourante: 
     vehicule: "",
     client: "",
     adresse: "",
+    chefEquipe: "",
     statut: "a_faire",
     urgente: false,
     // Un employé crée d'abord pour lui-même ; l'encadrement choisit.
@@ -252,6 +256,8 @@ function Formulaire({
       vehicule: v.vehicule.trim() || null,
       client: v.client.trim() || null,
       adresse: v.adresse.trim() || null,
+      // Seulement dans Opérationnel : ailleurs (ou si la tâche change de section), la case est vidée.
+      chef_equipe: aChefEquipe(ctx.sections.find((s) => s.id === v.sectionId)) ? v.chefEquipe.trim() || null : null,
       statut: v.statut,
       urgente: v.urgente,
       assignee_id: v.assigneeId || null,
@@ -456,6 +462,11 @@ function Formulaire({
             <ChampIcone icone={<Car className="size-4" />} libelle="Véhicule" valeur={v.vehicule} onChange={(x) => maj("vehicule", x)} placeholder="Véhicule (ex. Camion 2)" />
             <ChampIcone icone={<UserRound className="size-4" />} libelle="Client" valeur={v.client} onChange={(x) => maj("client", x)} placeholder="Client" />
           </div>
+          {aChefEquipe(sectionChoisie) && (
+            <div className="mt-2">
+              <ChampIcone icone={<HardHat className="size-4" />} libelle="Chef d'équipe" valeur={v.chefEquipe} onChange={(x) => maj("chefEquipe", x)} placeholder="Chef d'équipe" />
+            </div>
+          )}
           <div className="mt-2">
             <ChampIcone icone={<MapPin className="size-4" />} libelle="Adresse" valeur={v.adresse} onChange={(x) => maj("adresse", x)} placeholder="Adresse" />
             {v.adresse.trim() && <LienItineraire adresse={v.adresse} className="mt-2" />}
@@ -599,11 +610,12 @@ function Lecture({
           )}
         </Rubrique>
 
-        {(tache.vehicule || tache.client || tache.adresse) && (
+        {(tache.vehicule || tache.client || tache.adresse || tache.chef_equipe) && (
           <Rubrique libelle="Détails">
             <dl className="divide-y divide-white/[0.06] rounded-[18px] border border-white/[0.07] bg-white/[0.02]">
               {tache.vehicule && <LigneDetail icone={<Car className="size-4" />} libelle="Véhicule" valeur={tache.vehicule} />}
               {tache.client && <LigneDetail icone={<UserRound className="size-4" />} libelle="Client" valeur={tache.client} />}
+              {tache.chef_equipe && <LigneDetail icone={<HardHat className="size-4" />} libelle="Chef d'équipe" valeur={tache.chef_equipe} />}
               {tache.adresse && (
                 <LigneDetail icone={<MapPin className="size-4" />} libelle="Adresse" valeur={tache.adresse}>
                   <LienItineraire adresse={tache.adresse} className="mt-2" />

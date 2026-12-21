@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { clsx } from "clsx";
-import { Check, MapPin, Play, Truck, UserRound } from "lucide-react";
+import { Check, HardHat, MapPin, Play, Truck, UserRound } from "lucide-react";
 import { useContexte } from "@/components/fournisseurs/FournisseurContexte";
 import { useNotifications } from "@/components/fournisseurs/Notifications";
 import { Avatar } from "@/components/ui/Avatar";
@@ -141,9 +141,15 @@ export function CarteTache({
           {t.titre}
         </h3>
 
-        {(t.client || t.vehicule || t.adresse) && (
+        {(t.client || t.vehicule || t.adresse || t.chef_equipe) && (
           <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.82rem] text-cendre">
             {t.client && <span>{t.client}</span>}
+            {t.chef_equipe && (
+              <span className="inline-flex items-center gap-1">
+                <HardHat className="size-3.5" />
+                {t.chef_equipe}
+              </span>
+            )}
             {t.vehicule && (
               <span className="inline-flex items-center gap-1">
                 <Truck className="size-3.5" />

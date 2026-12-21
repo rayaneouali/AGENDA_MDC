@@ -14,7 +14,7 @@ Document destiné à la personne (ou à l'agent) qui reprend le projet pour l'h�
 | Données + comptes | Supabase : Postgres, Auth (email + mot de passe, invitations), Realtime, règles **RLS** |
 | Autres bibliothèques | FullCalendar 7, Tailwind CSS 4, Framer Motion (`motion`), React Three Fiber + three.js (décor 3D de la connexion et de l'accueil) |
 | Node.js | **20.9 ou plus récent** |
-| État | Terminé et vérifié : 124 tests pgTAP (règles d'accès), 116 tests Vitest, lint, typecheck et build sans erreur |
+| État | Terminé et vérifié : 132 tests pgTAP (règles d'accès), 117 tests Vitest, lint, typecheck et build sans erreur |
 | Hébergement choisi | **Supabase Cloud** pour la base et les comptes (région européenne) ; le VPS n'héberge que l'application Next.js |
 
 Ce dépôt est **indépendant** de l'agenda multisecteur (dépôt `mon_projet`) : rien à déployer de ce côté.
@@ -72,10 +72,11 @@ supabase/migrations/20261217100100_fonctions_et_declencheurs.sql  fonctions priv
 supabase/migrations/20261217100200_regles_rls.sql                 toutes les règles d'accès
 supabase/migrations/20261217100300_sections_initiales.sql         les 3 sections + publication temps réel de `taches`
 supabase/migrations/20261220110000_rappels_sms.sql                rappels SMS : numéros (table coordonnees), journal des envois, fonctions réservées au serveur
+supabase/migrations/20261221100000_chef_equipe.sql                case « chef d'équipe » des tâches (section Opérationnel)
 ```
 
 - Avec **Supabase Cloud** : `npx supabase link --project-ref …` puis `npx supabase db push` (README, section 6a).
-- Avec **Supabase auto-hébergé** : appliquer les 5 fichiers dans l'ordre (par exemple avec `psql`) sur la base, ou utiliser `npx supabase db push --db-url postgresql://…`. La dernière migration ajoute `taches` à la publication `supabase_realtime` si elle existe : vérifier que le temps réel est actif.
+- Avec **Supabase auto-hébergé** : appliquer les 6 fichiers dans l'ordre (par exemple avec `psql`) sur la base, ou utiliser `npx supabase db push --db-url postgresql://…`. La dernière migration ajoute `taches` à la publication `supabase_realtime` si elle existe : vérifier que le temps réel est actif.
 
 ### Ce qu'il ne faut PAS envoyer en production
 
@@ -84,7 +85,7 @@ supabase/migrations/20261220110000_rappels_sms.sql                rappels SMS : 
 
 ### Vérifier les règles d'accès
 
-`npm run db:test` lance les 124 tests pgTAP sur un Supabase **local** (Docker). À relancer après toute modification du schéma ou des règles, avant de pousser en production.
+`npm run db:test` lance les 132 tests pgTAP sur un Supabase **local** (Docker). À relancer après toute modification du schéma ou des règles, avant de pousser en production.
 
 ---
 

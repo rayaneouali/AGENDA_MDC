@@ -185,3 +185,7 @@ from (values
    null, 'Paris Expo', null,
    'a_faire', false, null, 'patron@rayonnage.test')
 ) as t(section, titre, debut, fin, vehicule, client, adresse, statut, urgente, assignee, createur);
+
+-- Chef d'équipe sur quelques tâches de la section Opérationnel.
+update public.taches set chef_equipe = 'Karim Benali'
+  where titre = 'Montage racks allée C';

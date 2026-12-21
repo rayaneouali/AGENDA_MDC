@@ -125,14 +125,14 @@ isOneToOne: false
                   ]
                 },"taches": {
                   Row: {
-                    "adresse": string | null,"assignee_id": string | null,"client": string | null,"cree_le": string,"cree_par": string,"debut": string,"fin": string | null,"id": string,"modifie_le": string,"origine": Database["public"]['Enums']["origine_tache"],"section_id": string,"statut": Database["public"]['Enums']["statut_tache"],"titre": string,"urgente": boolean,"vehicule": string | null
+                    "adresse": string | null,"assignee_id": string | null,"chef_equipe": string | null,"client": string | null,"cree_le": string,"cree_par": string,"debut": string,"fin": string | null,"id": string,"modifie_le": string,"origine": Database["public"]['Enums']["origine_tache"],"section_id": string,"statut": Database["public"]['Enums']["statut_tache"],"titre": string,"urgente": boolean,"vehicule": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "adresse"?: string | null,"assignee_id"?: string | null,"client"?: string | null,"cree_le"?: string,"cree_par"?: string,"debut": string,"fin"?: string | null,"id"?: string,"modifie_le"?: string,"origine"?: Database["public"]['Enums']["origine_tache"],"section_id": string,"statut"?: Database["public"]['Enums']["statut_tache"],"titre": string,"urgente"?: boolean,"vehicule"?: string | null
+                    "adresse"?: string | null,"assignee_id"?: string | null,"chef_equipe"?: string | null,"client"?: string | null,"cree_le"?: string,"cree_par"?: string,"debut": string,"fin"?: string | null,"id"?: string,"modifie_le"?: string,"origine"?: Database["public"]['Enums']["origine_tache"],"section_id": string,"statut"?: Database["public"]['Enums']["statut_tache"],"titre": string,"urgente"?: boolean,"vehicule"?: string | null
                   }
                   Update: {
-                    "adresse"?: string | null,"assignee_id"?: string | null,"client"?: string | null,"cree_le"?: string,"cree_par"?: string,"debut"?: string,"fin"?: string | null,"id"?: string,"modifie_le"?: string,"origine"?: Database["public"]['Enums']["origine_tache"],"section_id"?: string,"statut"?: Database["public"]['Enums']["statut_tache"],"titre"?: string,"urgente"?: boolean,"vehicule"?: string | null
+                    "adresse"?: string | null,"assignee_id"?: string | null,"chef_equipe"?: string | null,"client"?: string | null,"cree_le"?: string,"cree_par"?: string,"debut"?: string,"fin"?: string | null,"id"?: string,"modifie_le"?: string,"origine"?: Database["public"]['Enums']["origine_tache"],"section_id"?: string,"statut"?: Database["public"]['Enums']["statut_tache"],"titre"?: string,"urgente"?: boolean,"vehicule"?: string | null
                   }
                   Relationships: [
                     {
