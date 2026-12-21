@@ -2,7 +2,7 @@
 
 import { useMemo, useOptimistic, useState, useTransition } from "react";
 import { clsx } from "clsx";
-import { MessageSquareOff, Pencil, Search, Send, ShieldCheck, Smartphone, UserCheck, UserPlus, UserX } from "lucide-react";
+import { BellRing, MessageSquareOff, Pencil, Search, Send, ShieldCheck, Smartphone, UserCheck, UserPlus, UserX } from "lucide-react";
 import { useNotifications } from "@/components/fournisseurs/Notifications";
 import { Avatar } from "@/components/ui/Avatar";
 import { Rotor } from "@/components/ui/Chargement";
@@ -278,6 +278,12 @@ function Identite({ m, moi, onTelephone, enCours }: { m: Membre; moi: boolean; o
               : ""}
         </p>
         <Telephone m={m} onEnregistrer={onTelephone} enCours={enCours} />
+        {m.notifications && (
+          <p className="mt-1 flex items-center gap-1.5 text-xs text-[#a8f0d9]">
+            <BellRing className="size-3.5" aria-hidden="true" />
+            Notifications activées
+          </p>
+        )}
       </div>
     </div>
   );

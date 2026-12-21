@@ -22,6 +22,10 @@ describe("clé secrète Supabase", () => {
     expect(lecteurs).toEqual([join("lib", "supabase", "admin.ts")]);
   });
 
+  it("la clé privée des notifications (VAPID) n'est jamais lue par l'application", () => {
+    expect(sources.filter((f) => f.code.includes("VAPID_PRIVATE_KEY")).map((f) => f.chemin)).toEqual([]);
+  });
+
   it("n'est jamais exposée sous un nom NEXT_PUBLIC_", () => {
     expect(sources.filter((f) => /NEXT_PUBLIC_[A-Z_]*(SECRET|SERVICE)/.test(f.code)).map((f) => f.chemin)).toEqual([]);
   });

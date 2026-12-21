@@ -14,7 +14,7 @@ Document destiné à la personne (ou à l'agent) qui reprend le projet pour l'h�
 | Données + comptes | Supabase : Postgres, Auth (email + mot de passe, invitations), Realtime, règles **RLS** |
 | Autres bibliothèques | FullCalendar 7, Tailwind CSS 4, Framer Motion (`motion`), React Three Fiber + three.js (décor 3D de la connexion et de l'accueil) |
 | Node.js | **20.9 ou plus récent** |
-| État | Terminé et vérifié : 138 tests pgTAP (règles d'accès), 144 tests Vitest, lint, typecheck et build sans erreur |
+| État | Terminé et vérifié : 152 tests pgTAP (règles d'accès), 159 tests Vitest, lint, typecheck et build sans erreur |
 | Hébergement choisi | **Supabase Cloud** pour la base et les comptes (région européenne) ; le VPS n'héberge que l'application Next.js |
 
 Ce dépôt est **indépendant** de l'agenda multisecteur (dépôt `mon_projet`) : rien à déployer de ce côté.
@@ -74,10 +74,11 @@ supabase/migrations/20261217100300_sections_initiales.sql         les 3 sections
 supabase/migrations/20261220110000_rappels_sms.sql                rappels SMS : numéros (table coordonnees), journal des envois, fonctions réservées au serveur
 supabase/migrations/20261221100000_chef_equipe.sql                case « chef d'équipe » des tâches (section Opérationnel)
 supabase/migrations/20261222100000_observations.sql               case « observations » des tâches (toutes les sections)
+supabase/migrations/20261222110000_notifications_push.sql        notifications de rappel : table abonnements_push, rappels par notification d'abord
 ```
 
 - Avec **Supabase Cloud** : `npx supabase link --project-ref …` puis `npx supabase db push` (README, section 6a).
-- Avec **Supabase auto-hébergé** : appliquer les 7 fichiers dans l'ordre (par exemple avec `psql`) sur la base, ou utiliser `npx supabase db push --db-url postgresql://…`. La dernière migration ajoute `taches` à la publication `supabase_realtime` si elle existe : vérifier que le temps réel est actif.
+- Avec **Supabase auto-hébergé** : appliquer les 8 fichiers dans l'ordre (par exemple avec `psql`) sur la base, ou utiliser `npx supabase db push --db-url postgresql://…`. La dernière migration ajoute `taches` à la publication `supabase_realtime` si elle existe : vérifier que le temps réel est actif.
 
 ### Ce qu'il ne faut PAS envoyer en production
 
@@ -86,7 +87,7 @@ supabase/migrations/20261222100000_observations.sql               case « observ
 
 ### Vérifier les règles d'accès
 
-`npm run db:test` lance les 138 tests pgTAP sur un Supabase **local** (Docker). À relancer après toute modification du schéma ou des règles, avant de pousser en production.
+`npm run db:test` lance les 152 tests pgTAP sur un Supabase **local** (Docker). À relancer après toute modification du schéma ou des règles, avant de pousser en production.
 
 ---
 
@@ -241,3 +242,24 @@ Ces clés sont **secrètes** : un fichier d'environnement en 600, lisible par l'
 ### Même compte OVH que TEAMLINK
 
 MDCORP utilise **le même compte SMS OVH** (mêmes clés, même `OVH_SMS_SERVICE`) que l'agenda multisecteur : les deux applis consomment **les mêmes crédits**. Le plus simple : réutiliser le fichier d'environnement SMS de TEAMLINK pour le minuteur de MDCORP (un minuteur par appli, chacun avec la base Supabase de son appli). Les journaux d'envoi restent séparés (chaque base a le sien).
+
+### Notifications (gratuites) avant les SMS
+
+Chaque personne peut activer les notifications dans « Mon profil » (bouton « Activer les notifications ») : sur Android, directement depuis Chrome ; sur iPhone, après avoir ajouté l'appli à l'écran d'accueil (exigence d'Apple, iOS 16.4 ou plus). Le script des rappels envoie alors une **notification** (gratuite, via les services d'Apple et de Google) sur chacun de ses appareils, et un **SMS seulement si aucune notification n'est passée** (pas d'appareil, ou abonnement expiré). Les appareils désabonnés sont oubliés automatiquement.
+
+Mise en place, une seule fois :
+
+1. Générer une paire de clés VAPID (dans le dossier de l'appli) : `npx web-push generate-vapid-keys`.
+2. Variables :
+
+| Variable | Où | Rôle |
+| --- | --- | --- |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | appli **et** minuteur des rappels | clé publique ; elle est intégrée au moment du **build** : la mettre avant `npm run build` |
+| `VAPID_PRIVATE_KEY` | minuteur des rappels **seulement** | clé privée : secrète, jamais dans l'appli ni préfixée `NEXT_PUBLIC_` |
+| `VAPID_SUJET` | minuteur des rappels | un contact pour les services de notification, par exemple `mailto:agenda@gleamly.fr` |
+| `SMS_SECOURS` | minuteur des rappels | `oui` (défaut) : SMS si la notification n'est pas passée ; `non` : plus aucun SMS |
+
+3. Appliquer la migration `20261222110000_notifications_push.sql`, rebuild, redémarrer l'appli.
+4. Vérifier : « Mon profil » → « Activer les notifications » sur un téléphone ; une notification « Notifications activées » apparaît aussitôt. Dans Équipe, la personne porte la mention « Notifications activées ».
+
+Le fichier `public/sw.js` (le service worker qui affiche les notifications) doit être servi tel quel, sans redirection vers la connexion (déjà exclu dans `src/proxy.ts`).

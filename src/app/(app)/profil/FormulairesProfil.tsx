@@ -9,6 +9,7 @@ import { Alerte } from "@/components/ui/Alerte";
 import { ChampMotDePasse, JaugeMotDePasse } from "@/components/ui/ChampMotDePasse";
 import { Rotor } from "@/components/ui/Chargement";
 import { afficherTelephone, normaliserTelephone } from "@/lib/domaine/telephone";
+import { ReglageNotifications } from "@/components/profil/ReglageNotifications";
 
 export function FormulairesProfil({
   nomInitial,
@@ -97,12 +98,14 @@ export function FormulairesProfil({
         </button>
       </form>
 
+      <ReglageNotifications />
+
       <form onSubmit={enregistrerSms} className="surface space-y-5 p-6 md:p-8" noValidate>
         <div>
-          <h2 className="text-titre-s">Rappels SMS</h2>
+          <h2 className="text-titre-s">Rappels par SMS (secours)</h2>
           <p className="mt-2 text-sm leading-relaxed text-cendre">
-            Pour les tâches urgentes qui vous concernent : un SMS 24 h avant, puis 1 h avant. Votre numéro n&apos;est visible que par vous et
-            l&apos;administrateur.
+            Pour les tâches urgentes qui vous concernent, 24 h puis 1 h avant : un SMS seulement si aucune notification n&apos;a pu vous
+            joindre. Votre numéro n&apos;est visible que par vous et l&apos;administrateur.
           </p>
         </div>
         {erreurSms && <Alerte ton="erreur">{erreurSms}</Alerte>}

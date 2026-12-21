@@ -32,7 +32,8 @@
     "react-dom": "19.3.1",
     "server-only": "^0.0.1",
     "temporal-polyfill": "^1.0.9",
-    "three": "^0.187.0"
+    "three": "^0.187.0",
+    "web-push": "^4.0.0"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
@@ -41,6 +42,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/three": "^0.187.0",
+    "@types/web-push": "^3.6.4",
     "eslint": "^10",
     "eslint-config-next": "16.5.1",
     "supabase": "^3.5.0",

@@ -18,7 +18,7 @@ Une nouvelle section s'ajoute avec **une seule ligne en base**.
 - **Tâches** : titre et heure obligatoires ; fin, véhicule, client, adresse (avec lien itinéraire), statut, badge **URGENT** et personne assignée en option.
 - **Observations** : une grande case de texte libre sur chaque tâche, dans toutes les sections.
 - **Section Opérationnel** : une case « chef d'équipe » en plus sur chaque tâche.
-- **Rappels SMS** des tâches urgentes : 24 h puis 1 h avant le début, à la personne assignée (sinon aux responsables de la section). Chacun saisit son portable dans « Mon profil » et peut couper les SMS ; l'admin peut saisir les numéros dans Équipe. Même compte OVH que TEAMLINK (voir PASSATION.md, section 11).
+- **Rappels** des tâches urgentes : 24 h puis 1 h avant le début, à la personne assignée (sinon aux responsables de la section). D'abord par **notification** (gratuite : bouton « Activer les notifications » dans « Mon profil »), et par **SMS** seulement en secours. Chacun saisit son portable dans « Mon profil » et peut couper les SMS ; l'admin peut saisir les numéros dans Équipe. Même compte OVH que TEAMLINK (voir PASSATION.md, section 11).
 - **Équipe** (admin) : inviter par email, donner un rôle dans chaque section en un clic, retirer un accès, désactiver ou réactiver un compte.
 - **Animations discrètes** : en passant d'un calendrier à l'autre, la page arrive du côté où l'on va, avec une lueur de la couleur de la section ; les tâches apparaissent en cascade quand on change de période ; sur l'accueil, une tâche terminée s'efface et les autres glissent à sa place. Le calendrier reste en 2D. Le réglage « Réduire les animations » du téléphone ou de l'ordinateur est respecté.
 - **Décor 3D** (connexion et accueil seulement, jamais derrière le calendrier) : des rayonnages dont les lisses ont les couleurs des sections, un petit drone d'inventaire qui fait briller les cartons à son passage et des palettes qui entrent et sortent des emplacements. La 3D n'est téléchargée qu'une fois la page affichée, en version allégée sur téléphone (moins de travées, 30 images/s), et elle s'arrête dès qu'elle sort de l'écran. Avec « Réduire les animations » ou sans WebGL, une image fixe la remplace.
@@ -174,7 +174,7 @@ npm run db:stop
 
 Supabase doit être démarré pour les tests de la base.
 
-**Tests des règles d'accès (RLS)** : 138 tests pgTAP, exécutés dans Postgres avec les vrais comptes et les vraies règles.
+**Tests des règles d'accès (RLS)** : 152 tests pgTAP, exécutés dans Postgres avec les vrais comptes et les vraies règles.
 
 ```bash
 npm run db:test
@@ -389,7 +389,7 @@ supabase/
     …_fonctions_et_declencheurs.sql   fonctions d'aide (prive.*) et déclencheurs de contrôle
     …_regles_rls.sql             TOUTES les règles d'accès
     …_sections_initiales.sql     les 3 sections et leurs couleurs
-  tests/                      les 138 tests pgTAP des règles d'accès
+  tests/                      les 152 tests pgTAP des règles d'accès
   seed.sql                    les données de démonstration (local uniquement)
   templates/                  les emails en français
 scripts/creer-admin.mjs       création du premier admin
