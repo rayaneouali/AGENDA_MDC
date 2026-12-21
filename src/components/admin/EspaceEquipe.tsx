@@ -2,25 +2,30 @@
 
 import { useMemo, useOptimistic, useState, useTransition } from "react";
 import { clsx } from "clsx";
-import { Search, Send, ShieldCheck, UserCheck, UserPlus, UserX } from "lucide-react";
+import { MessageSquareOff, Pencil, Search, Send, ShieldCheck, Smartphone, UserCheck, UserPlus, UserX } from "lucide-react";
 import { useNotifications } from "@/components/fournisseurs/Notifications";
 import { Avatar } from "@/components/ui/Avatar";
 import { Rotor } from "@/components/ui/Chargement";
-import { changerActivation, changerRole, renvoyerInvitation, type ResultatAdmin } from "@/lib/admin/actions";
+import { changerActivation, changerRole, changerTelephone, renvoyerInvitation, type ResultatAdmin } from "@/lib/admin/actions";
 import type { Equipe, Membre } from "@/lib/admin/equipe";
 import { versParis } from "@/lib/domaine/dates";
 import { nomAffiche } from "@/lib/domaine/libelles";
+import { afficherTelephone, normaliserTelephone } from "@/lib/domaine/telephone";
 import type { Role } from "@/lib/domaine/types";
 import { PanneauInvitation } from "./PanneauInvitation";
 import { SelecteurRole } from "./SelecteurRole";
 
 type Filtre = "tous" | "actifs" | "attente" | "desactives";
-type Changement = { type: "role"; profilId: string; sectionId: string; role: Role | null } | { type: "actif"; profilId: string; actif: boolean };
+type Changement =
+  | { type: "role"; profilId: string; sectionId: string; role: Role | null }
+  | { type: "actif"; profilId: string; actif: boolean }
+  | { type: "telephone"; profilId: string; telephone: string | null };
 
 function appliquer(membres: Membre[], c: Changement): Membre[] {
   return membres.map((m) => {
     if (m.id !== c.profilId) return m;
     if (c.type === "actif") return { ...m, actif: c.actif };
+    if (c.type === "telephone") return { ...m, telephone: c.telephone };
     const acces = { ...m.acces };
     if (c.role === null) delete acces[c.sectionId];
     else acces[c.sectionId] = c.role;
@@ -78,6 +83,11 @@ export function EspaceEquipe({ equipe }: { equipe: Equipe }) {
   };
 
   const renvoyer = (m: Membre) => executer(`${m.id}:invitation`, null, () => renvoyerInvitation(m.id));
+
+  const telephone = (m: Membre, saisie: string) =>
+    executer(`${m.id}:telephone`, { type: "telephone", profilId: m.id, telephone: saisie.trim() ? normaliserTelephone(saisie) : null }, () =>
+      changerTelephone(m.id, saisie),
+    );
 
   const colonnes = `minmax(17rem,1.3fr) repeat(${sections.length}, minmax(15.5rem,1fr)) 14rem`;
 
@@ -162,7 +172,7 @@ export function EspaceEquipe({ equipe }: { equipe: Equipe }) {
               )}
               style={{ gridTemplateColumns: colonnes }}
             >
-              <Identite m={m} moi={m.id === moiId} />
+              <Identite m={m} moi={m.id === moiId} onTelephone={(s) => telephone(m, s)} enCours={enCours === `${m.id}:telephone`} />
               {sections.map((s) =>
                 m.est_admin ? (
                   <span key={s.id} className="text-xs text-cendre">
@@ -198,7 +208,7 @@ export function EspaceEquipe({ equipe }: { equipe: Equipe }) {
       <div className="space-y-3 md:hidden">
         {visibles.map((m) => (
           <div key={m.id} className={clsx("rounded-[22px] border border-white/[0.07] bg-nuit-1 p-4", !m.actif && "opacity-60")}>
-            <Identite m={m} moi={m.id === moiId} />
+            <Identite m={m} moi={m.id === moiId} onTelephone={(s) => telephone(m, s)} enCours={enCours === `${m.id}:telephone`} />
             {!m.est_admin && (
               <div className="mt-4 space-y-3">
                 {sections.map((s) => (
@@ -247,7 +257,7 @@ export function EspaceEquipe({ equipe }: { equipe: Equipe }) {
   );
 }
 
-function Identite({ m, moi }: { m: Membre; moi: boolean }) {
+function Identite({ m, moi, onTelephone, enCours }: { m: Membre; moi: boolean; onTelephone: (saisie: string) => void; enCours: boolean }) {
   return (
     <div className="flex min-w-0 items-center gap-3">
       <Avatar personne={m} />
@@ -267,8 +277,81 @@ function Identite({ m, moi }: { m: Membre; moi: boolean }) {
               ? ` · invité le ${versParis(m.invite_le).toFormat("d LLL")}`
               : ""}
         </p>
+        <Telephone m={m} onEnregistrer={onTelephone} enCours={enCours} />
       </div>
     </div>
+  );
+}
+
+/** Numéro de portable pour les rappels SMS : affiché, et modifiable en un clic par l'admin. */
+function Telephone({ m, onEnregistrer, enCours }: { m: Membre; onEnregistrer: (saisie: string) => void; enCours: boolean }) {
+  const [edition, setEdition] = useState(false);
+  const [saisie, setSaisie] = useState("");
+  const [erreur, setErreur] = useState(false);
+
+  if (edition) {
+    const valider = () => {
+      if (saisie.trim() && !normaliserTelephone(saisie)) return setErreur(true);
+      setEdition(false);
+      if ((saisie.trim() ? normaliserTelephone(saisie) : null) !== m.telephone) onEnregistrer(saisie);
+    };
+    return (
+      <form
+        className="mt-1.5 flex items-center gap-1.5 animate-fondu"
+        onSubmit={(e) => {
+          e.preventDefault();
+          valider();
+        }}
+      >
+        <input
+          autoFocus
+          type="tel"
+          inputMode="tel"
+          value={saisie}
+          onChange={(e) => {
+            setSaisie(e.target.value);
+            setErreur(false);
+          }}
+          onKeyDown={(e) => e.key === "Escape" && setEdition(false)}
+          placeholder="06 12 34 56 78"
+          aria-label={`Portable de ${nomAffiche(m)}`}
+          aria-invalid={erreur}
+          className={clsx("champ min-h-8 w-40 rounded-full px-3 py-1 text-xs", erreur && "border-corail/70")}
+        />
+        <button type="submit" className="rounded-full bg-white px-2.5 py-1 text-[0.7rem] font-semibold text-black">
+          OK
+        </button>
+        <button type="button" onClick={() => setEdition(false)} className="px-1 text-[0.7rem] text-cendre hover:text-white">
+          Annuler
+        </button>
+      </form>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        setSaisie(afficherTelephone(m.telephone));
+        setErreur(false);
+        setEdition(true);
+      }}
+      className="group mt-1 inline-flex items-center gap-1.5 text-xs text-cendre transition hover:text-white"
+      title={m.telephone ? "Modifier le numéro (rappels SMS)" : "Ajouter un numéro pour les rappels SMS"}
+    >
+      {m.telephone && !m.sms_actifs ? <MessageSquareOff className="size-3.5" /> : <Smartphone className="size-3.5" />}
+      {enCours ? (
+        <Rotor className="size-3" />
+      ) : m.telephone ? (
+        <>
+          <span className="tabular-nums">{afficherTelephone(m.telephone)}</span>
+          {!m.sms_actifs && <span className="text-[#5f5f66]">· SMS coupés par la personne</span>}
+        </>
+      ) : (
+        <span className="text-[#5f5f66]">Ajouter un portable (SMS)</span>
+      )}
+      <Pencil className="size-3 opacity-0 transition group-hover:opacity-100" />
+    </button>
   );
 }
 

@@ -17,6 +17,9 @@ export type Membre = {
   derniere_connexion: string | null;
   /** id de section → rôle */
   acces: Record<string, Role>;
+  /** Numéro pour les rappels SMS (format international), et si la personne les reçoit. */
+  telephone: string | null;
+  sms_actifs: boolean;
 };
 
 export type Equipe = { membres: Membre[]; sections: Section[]; moiId: string };
@@ -25,16 +28,18 @@ export type Equipe = { membres: Membre[]; sections: Section[]; moiId: string };
 export async function chargerEquipe(): Promise<Equipe> {
   const { supabase, uid } = await exigerAdmin();
 
-  const [profils, acces, sections, comptes] = await Promise.all([
+  const [profils, acces, sections, comptes, coordonnees] = await Promise.all([
     supabase.from("profils").select("id, email, nom, est_admin, actif, cree_le").order("nom", { nullsFirst: false }),
     supabase.from("acces_sections").select("profil_id, section_id, role"),
     supabase.from("sections").select("*").order("ordre").order("nom"),
     supabaseAdmin().auth.admin.listUsers({ page: 1, perPage: 1000 }),
+    supabase.from("coordonnees").select("profil_id, telephone, sms_actifs"),
   ]);
-  const erreur = profils.error ?? acces.error ?? sections.error ?? comptes.error;
+  const erreur = profils.error ?? acces.error ?? sections.error ?? comptes.error ?? coordonnees.error;
   if (erreur) throw new Error(`Chargement de l'équipe impossible : ${erreur.message}`);
 
   const infosAuth = new Map(comptes.data.users.map((u) => [u.id, u]));
+  const numeros = new Map((coordonnees.data ?? []).map((c) => [c.profil_id, c]));
   const membres: Membre[] = (profils.data ?? []).map((p) => {
     const u = infosAuth.get(p.id);
     const droits: Record<string, Role> = {};
@@ -45,6 +50,8 @@ export async function chargerEquipe(): Promise<Equipe> {
       invite_le: u?.invited_at ?? null,
       derniere_connexion: u?.last_sign_in_at ?? null,
       acces: droits,
+      telephone: numeros.get(p.id)?.telephone ?? null,
+      sms_actifs: numeros.get(p.id)?.sms_actifs ?? true,
     };
   });
 

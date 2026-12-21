@@ -49,6 +49,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"coordonnees": {
+                  Row: {
+                    "modifie_le": string,"profil_id": string,"sms_actifs": boolean,"telephone": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "modifie_le"?: string,"profil_id": string,"sms_actifs"?: boolean,"telephone"?: string | null
+                  }
+                  Update: {
+                    "modifie_le"?: string,"profil_id"?: string,"sms_actifs"?: boolean,"telephone"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "coordonnees_profil_id_fkey"
+      columns: ["profil_id"]
+isOneToOne: true
+      referencedRelation: "profils"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"profils": {
                   Row: {
                     "actif": boolean,"cree_le": string,"email": string,"est_admin": boolean,"id": string,"nom": string | null
@@ -62,6 +82,32 @@ isOneToOne: false
                   }
                   Relationships: [
                     
+                  ]
+                },"rappels_envoyes": {
+                  Row: {
+                    "debut": string,"detail": string | null,"envoye_le": string,"profil_id": string,"rappel": Database["public"]['Enums']["rappel_sms"],"reussi": boolean,"tache_id": string,"tentatives": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "debut": string,"detail"?: string | null,"envoye_le"?: string,"profil_id": string,"rappel": Database["public"]['Enums']["rappel_sms"],"reussi": boolean,"tache_id": string,"tentatives"?: number
+                  }
+                  Update: {
+                    "debut"?: string,"detail"?: string | null,"envoye_le"?: string,"profil_id"?: string,"rappel"?: Database["public"]['Enums']["rappel_sms"],"reussi"?: boolean,"tache_id"?: string,"tentatives"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "rappels_envoyes_profil_id_fkey"
+      columns: ["profil_id"]
+isOneToOne: false
+      referencedRelation: "profils"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "rappels_envoyes_tache_id_fkey"
+      columns: ["tache_id"]
+isOneToOne: false
+      referencedRelation: "taches"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"sections": {
                   Row: {
@@ -115,10 +161,17 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            [_ in never]: never
+            "noter_rappel":
+{ Args: { "p_debut": string,"p_detail"?: string,"p_profil": string,"p_rappel": Database["public"]['Enums']["rappel_sms"],"p_reussi": boolean,"p_tache": string }; Returns: undefined
+                           },
+"rappels_a_envoyer":
+{ Args: { "p_maintenant"?: string }; Returns: {
+              "debut": string,"profil_id": string,"rappel": Database["public"]['Enums']["rappel_sms"],"section": string,"tache_id": string,"telephone": string,"titre": string
+            }[]
+                           }
           }
           Enums: {
-            "origine_tache": "employe"|"encadrement","role_section": "employe"|"responsable","statut_tache": "a_faire"|"en_cours"|"terminee"|"annulee"
+            "origine_tache": "employe"|"encadrement","rappel_sms": "veille"|"heure","role_section": "employe"|"responsable","statut_tache": "a_faire"|"en_cours"|"terminee"|"annulee"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -238,7 +291,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "origine_tache": ["employe", "encadrement"],"role_section": ["employe", "responsable"],"statut_tache": ["a_faire", "en_cours", "terminee", "annulee"]
+            "origine_tache": ["employe", "encadrement"],"rappel_sms": ["veille", "heure"],"role_section": ["employe", "responsable"],"statut_tache": ["a_faire", "en_cours", "terminee", "annulee"]
           }
         }
 } as const

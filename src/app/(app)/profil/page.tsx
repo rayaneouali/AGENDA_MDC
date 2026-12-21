@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { chargerContexte } from "@/lib/contexte";
+import { supabaseServeur } from "@/lib/supabase/serveur";
 import { ROLES } from "@/lib/domaine/libelles";
 import { FormulairesProfil } from "./FormulairesProfil";
 
@@ -7,6 +8,12 @@ export const metadata: Metadata = { title: "Mon profil" };
 
 export default async function PageProfil() {
   const ctx = await chargerContexte();
+  // Mon numéro pour les rappels SMS (lisible par moi et l'admin seulement : règles RLS).
+  const { data: coordonnees } = await (await supabaseServeur())
+    .from("coordonnees")
+    .select("telephone, sms_actifs")
+    .eq("profil_id", ctx.moi.id)
+    .maybeSingle();
 
   return (
     <div className="grid gap-12 py-6 md:grid-cols-[1fr_1.1fr] md:gap-20 md:py-12">
@@ -47,7 +54,13 @@ export default async function PageProfil() {
         </div>
       </div>
 
-      <FormulairesProfil nomInitial={ctx.moi.nom ?? ""} email={ctx.moi.email} uid={ctx.moi.id} />
+      <FormulairesProfil
+        nomInitial={ctx.moi.nom ?? ""}
+        email={ctx.moi.email}
+        uid={ctx.moi.id}
+        telephoneInitial={coordonnees?.telephone ?? null}
+        smsActifsInitial={coordonnees?.sms_actifs ?? true}
+      />
     </div>
   );
 }

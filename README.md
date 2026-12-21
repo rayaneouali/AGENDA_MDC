@@ -1,6 +1,6 @@
-# TEAMLINK by RAYN STUDIO · Rayonnage
+# MDCORP by RAYN STUDIO · Rayonnage
 
-**TEAMLINK** est l'agenda connecté de l'activité **rayonnage**, conçu par RAYN STUDIO. Il compte **3 sections**, chacune avec sa couleur et son calendrier :
+**MDCORP** est l'agenda connecté de l'activité **rayonnage**, conçu par RAYN STUDIO. Il compte **3 sections**, chacune avec sa couleur et son calendrier :
 
 - **Opérationnel** (violet) ;
 - **Bureau** (bleu) ;
@@ -16,6 +16,7 @@ Une nouvelle section s'ajoute avec **une seule ligne en base**.
   - **Glisser-déposer** pour changer l'heure ou le jour : la nouvelle heure s'affiche pendant le déplacement. Si la base refuse le changement, la tâche revient à sa place et un message dit pourquoi. Essayer de déplacer une tâche qu'on n'a pas le droit de déplacer affiche aussi la raison.
 - **Calendrier Global** : les 3 sections ensemble, chacune dans sa couleur, avec une légende qui sert de filtre (un clic masque ou affiche une section). Il ne montre que ce que la personne a le droit de voir. Il n'apparaît que pour ceux qui voient au moins 2 sections.
 - **Tâches** : titre et heure obligatoires ; fin, véhicule, client, adresse (avec lien itinéraire), statut, badge **URGENT** et personne assignée en option.
+- **Rappels SMS** des tâches urgentes : 24 h puis 1 h avant le début, à la personne assignée (sinon aux responsables de la section). Chacun saisit son portable dans « Mon profil » et peut couper les SMS ; l'admin peut saisir les numéros dans Équipe. Même compte OVH que TEAMLINK (voir PASSATION.md, section 11).
 - **Équipe** (admin) : inviter par email, donner un rôle dans chaque section en un clic, retirer un accès, désactiver ou réactiver un compte.
 - **Animations discrètes** : en passant d'un calendrier à l'autre, la page arrive du côté où l'on va, avec une lueur de la couleur de la section ; les tâches apparaissent en cascade quand on change de période ; sur l'accueil, une tâche terminée s'efface et les autres glissent à sa place. Le calendrier reste en 2D. Le réglage « Réduire les animations » du téléphone ou de l'ordinateur est respecté.
 - **Décor 3D** (connexion et accueil seulement, jamais derrière le calendrier) : des rayonnages dont les lisses ont les couleurs des sections, un petit drone d'inventaire qui fait briller les cartons à son passage et des palettes qui entrent et sortent des emplacements. La 3D n'est téléchargée qu'une fois la page affichée, en version allégée sur téléphone (moins de travées, 30 images/s), et elle s'arrête dès qu'elle sort de l'écran. Avec « Réduire les animations » ou sans WebGL, une image fixe la remplace.
@@ -171,7 +172,7 @@ npm run db:stop
 
 Supabase doit être démarré pour les tests de la base.
 
-**Tests des règles d'accès (RLS)** : 101 tests pgTAP, exécutés dans Postgres avec les vrais comptes et les vraies règles.
+**Tests des règles d'accès (RLS)** : 124 tests pgTAP, exécutés dans Postgres avec les vrais comptes et les vraies règles.
 
 ```bash
 npm run db:test
@@ -319,8 +320,8 @@ Le fichier `supabase/config.jsonc` règle tout cela en local. **En ligne, il fau
    - *Redirect URLs* = la même adresse suivie de `/**`.
 3. **Durée des liens** : dans *Email*, régler *Email OTP Expiration* sur `86400` (24 h), pour que les invitations restent valables une journée.
 4. **Modèles d'email** (*Emails* → *Templates*) : recopier les modèles en français de ce dépôt.
-   - *Invite user* : sujet « Vous êtes invité·e sur TEAMLINK », contenu de `supabase/templates/invitation.html` ;
-   - *Reset password* : sujet « TEAMLINK : réinitialisation de votre mot de passe », contenu de `supabase/templates/mot-de-passe.html`.
+   - *Invite user* : sujet « Vous êtes invité·e sur MDCORP », contenu de `supabase/templates/invitation.html` ;
+   - *Reset password* : sujet « MDCORP : réinitialisation de votre mot de passe », contenu de `supabase/templates/mot-de-passe.html`.
 5. **Envoi des emails (SMTP)** : *indispensable avant d'inviter l'équipe*.
 
    Le service d'envoi fourni par défaut par Supabase sert aux essais :
@@ -371,7 +372,7 @@ Ensuite :
 - **iPhone** : ouvrir l'adresse dans Safari, puis *Partager* → *Sur l'écran d'accueil*.
 - **Android** : ouvrir l'adresse dans Chrome, puis menu ⋮ → *Installer l'application* (ou *Ajouter à l'écran d'accueil*).
 
-TEAMLINK s'ouvre alors en plein écran, comme une application.
+MDCORP s'ouvre alors en plein écran, comme une application.
 
 ---
 
@@ -386,7 +387,7 @@ supabase/
     …_fonctions_et_declencheurs.sql   fonctions d'aide (prive.*) et déclencheurs de contrôle
     …_regles_rls.sql             TOUTES les règles d'accès
     …_sections_initiales.sql     les 3 sections et leurs couleurs
-  tests/                      les 101 tests pgTAP des règles d'accès
+  tests/                      les 124 tests pgTAP des règles d'accès
   seed.sql                    les données de démonstration (local uniquement)
   templates/                  les emails en français
 scripts/creer-admin.mjs       création du premier admin

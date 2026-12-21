@@ -286,11 +286,11 @@
       // Ils pointent vers /auth/confirmer de l'application avec un token_hash.
       "template": {
         "invite": {
-          "subject": "Vous êtes invité·e sur TEAMLINK",
+          "subject": "Vous êtes invité·e sur MDCORP",
           "content_path": "./supabase/templates/invitation.html"
         },
         "recovery": {
-          "subject": "TEAMLINK : réinitialisation de votre mot de passe",
+          "subject": "MDCORP : réinitialisation de votre mot de passe",
           "content_path": "./supabase/templates/mot-de-passe.html"
         }
       },

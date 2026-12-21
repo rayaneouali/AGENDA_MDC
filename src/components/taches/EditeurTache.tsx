@@ -410,7 +410,7 @@ function Formulaire({
           </span>
           <span className="flex-1">
             <span className="block text-[0.95rem] font-normal text-white">Tâche urgente</span>
-            <span className="block text-xs text-cendre">Affichée en tête de l&apos;accueil avec le badge URGENT.</span>
+            <span className="block text-xs text-cendre">Affichée en tête de l&apos;accueil avec le badge URGENT, et rappel par SMS 24 h puis 1 h avant à la personne assignée.</span>
           </span>
           <span className={clsx("relative h-6 w-11 shrink-0 rounded-full transition-colors duration-300", v.urgente ? "bg-corail" : "bg-white/15")}>
             <span

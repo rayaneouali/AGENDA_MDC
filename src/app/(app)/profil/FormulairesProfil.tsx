@@ -8,8 +8,21 @@ import { useNotifications } from "@/components/fournisseurs/Notifications";
 import { Alerte } from "@/components/ui/Alerte";
 import { ChampMotDePasse, JaugeMotDePasse } from "@/components/ui/ChampMotDePasse";
 import { Rotor } from "@/components/ui/Chargement";
+import { afficherTelephone, normaliserTelephone } from "@/lib/domaine/telephone";
 
-export function FormulairesProfil({ nomInitial, email, uid }: { nomInitial: string; email: string; uid: string }) {
+export function FormulairesProfil({
+  nomInitial,
+  email,
+  uid,
+  telephoneInitial,
+  smsActifsInitial,
+}: {
+  nomInitial: string;
+  email: string;
+  uid: string;
+  telephoneInitial: string | null;
+  smsActifsInitial: boolean;
+}) {
   const router = useRouter();
   const { notifier } = useNotifications();
   const [nom, setNom] = useState(nomInitial);
@@ -17,6 +30,10 @@ export function FormulairesProfil({ nomInitial, email, uid }: { nomInitial: stri
   const [mdp, setMdp] = useState("");
   const [envoiMdp, setEnvoiMdp] = useState(false);
   const [erreurMdp, setErreurMdp] = useState<string | null>(null);
+  const [telephone, setTelephone] = useState(afficherTelephone(telephoneInitial));
+  const [smsActifs, setSmsActifs] = useState(smsActifsInitial);
+  const [envoiSms, setEnvoiSms] = useState(false);
+  const [erreurSms, setErreurSms] = useState<string | null>(null);
 
   async function enregistrerNom(e: React.FormEvent) {
     e.preventDefault();
@@ -26,6 +43,22 @@ export function FormulairesProfil({ nomInitial, email, uid }: { nomInitial: stri
     setEnvoiNom(false);
     if (error) return notifier(messageErreur(error), "erreur");
     notifier("Nom enregistré");
+    router.refresh();
+  }
+
+  async function enregistrerSms(e: React.FormEvent) {
+    e.preventDefault();
+    setErreurSms(null);
+    const numero = telephone.trim() ? normaliserTelephone(telephone) : null;
+    if (telephone.trim() && !numero) return setErreurSms("Ce numéro n'est pas valable. Exemple : 06 12 34 56 78.");
+    setEnvoiSms(true);
+    const { error } = await supabaseNavigateur()
+      .from("coordonnees")
+      .upsert({ profil_id: uid, telephone: numero, sms_actifs: smsActifs }, { onConflict: "profil_id" });
+    setEnvoiSms(false);
+    if (error) return setErreurSms(messageErreur(error));
+    setTelephone(afficherTelephone(numero));
+    notifier(numero ? (smsActifs ? "Numéro enregistré : vous recevrez les rappels urgents." : "Numéro enregistré, rappels SMS coupés.") : "Numéro retiré.");
     router.refresh();
   }
 
@@ -61,6 +94,40 @@ export function FormulairesProfil({ nomInitial, email, uid }: { nomInitial: stri
         </div>
         <button type="submit" className="bouton-contour" disabled={envoiNom || nom.trim() === nomInitial}>
           {envoiNom && <Rotor />} Enregistrer le nom
+        </button>
+      </form>
+
+      <form onSubmit={enregistrerSms} className="surface space-y-5 p-6 md:p-8" noValidate>
+        <div>
+          <h2 className="text-titre-s">Rappels SMS</h2>
+          <p className="mt-2 text-sm leading-relaxed text-cendre">
+            Pour les tâches urgentes qui vous concernent : un SMS 24 h avant, puis 1 h avant. Votre numéro n&apos;est visible que par vous et
+            l&apos;administrateur.
+          </p>
+        </div>
+        {erreurSms && <Alerte ton="erreur">{erreurSms}</Alerte>}
+        <div>
+          <label htmlFor="telephone" className="mb-2 block text-sm text-brume">
+            Numéro de portable
+          </label>
+          <input
+            id="telephone"
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            value={telephone}
+            onChange={(e) => setTelephone(e.target.value)}
+            placeholder="06 12 34 56 78"
+            className="champ"
+            maxLength={25}
+          />
+        </div>
+        <label className="flex cursor-pointer items-center justify-between gap-4 rounded-2xl border border-white/[0.07] bg-white/[0.02] px-4 py-3">
+          <span className="text-[0.95rem]">Recevoir les rappels par SMS</span>
+          <input type="checkbox" checked={smsActifs} onChange={(e) => setSmsActifs(e.target.checked)} className="size-5 accent-[#8052ff]" />
+        </label>
+        <button type="submit" className="bouton-contour" disabled={envoiSms}>
+          {envoiSms && <Rotor />} Enregistrer
         </button>
       </form>
 

@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 import { NOM_APPLI, NOM_COMPLET } from "@/components/marque/Logo";
 
-/** Permet d'installer TEAMLINK sur l'écran d'accueil du téléphone. */
+/** Permet d'installer MDCORP sur l'écran d'accueil du téléphone. */
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: NOM_COMPLET,

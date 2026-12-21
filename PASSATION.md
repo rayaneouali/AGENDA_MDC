@@ -1,4 +1,4 @@
-# Passation : héberger et déployer TEAMLINK · Rayonnage
+# Passation : héberger et déployer MDCORP · Rayonnage
 
 Document destiné à la personne (ou à l'agent) qui reprend le projet pour l'héberger sur un serveur (VPS). Le **README.md** reste la référence pour le fonctionnement, les rôles et les tests. Ce document se concentre sur ce qu'il faut savoir **pour déployer sans casser la sécurité**.
 
@@ -14,7 +14,7 @@ Document destiné à la personne (ou à l'agent) qui reprend le projet pour l'h�
 | Données + comptes | Supabase : Postgres, Auth (email + mot de passe, invitations), Realtime, règles **RLS** |
 | Autres bibliothèques | FullCalendar 7, Tailwind CSS 4, Framer Motion (`motion`), React Three Fiber + three.js (décor 3D de la connexion et de l'accueil) |
 | Node.js | **20.9 ou plus récent** |
-| État | Terminé et vérifié : 101 tests pgTAP (règles d'accès), 84 tests Vitest, lint, typecheck et build sans erreur |
+| État | Terminé et vérifié : 124 tests pgTAP (règles d'accès), 116 tests Vitest, lint, typecheck et build sans erreur |
 | Hébergement choisi | **Supabase Cloud** pour la base et les comptes (région européenne) ; le VPS n'héberge que l'application Next.js |
 
 Ce dépôt est **indépendant** de l'agenda multisecteur (dépôt `mon_projet`) : rien à déployer de ce côté.
@@ -71,10 +71,11 @@ supabase/migrations/20261217100000_schema.sql                     tables, contra
 supabase/migrations/20261217100100_fonctions_et_declencheurs.sql  fonctions prive.*, déclencheurs de contrôle
 supabase/migrations/20261217100200_regles_rls.sql                 toutes les règles d'accès
 supabase/migrations/20261217100300_sections_initiales.sql         les 3 sections + publication temps réel de `taches`
+supabase/migrations/20261220110000_rappels_sms.sql                rappels SMS : numéros (table coordonnees), journal des envois, fonctions réservées au serveur
 ```
 
 - Avec **Supabase Cloud** : `npx supabase link --project-ref …` puis `npx supabase db push` (README, section 6a).
-- Avec **Supabase auto-hébergé** : appliquer les 4 fichiers dans l'ordre (par exemple avec `psql`) sur la base, ou utiliser `npx supabase db push --db-url postgresql://…`. La dernière migration ajoute `taches` à la publication `supabase_realtime` si elle existe : vérifier que le temps réel est actif.
+- Avec **Supabase auto-hébergé** : appliquer les 5 fichiers dans l'ordre (par exemple avec `psql`) sur la base, ou utiliser `npx supabase db push --db-url postgresql://…`. La dernière migration ajoute `taches` à la publication `supabase_realtime` si elle existe : vérifier que le temps réel est actif.
 
 ### Ce qu'il ne faut PAS envoyer en production
 
@@ -83,7 +84,7 @@ supabase/migrations/20261217100300_sections_initiales.sql         les 3 sections
 
 ### Vérifier les règles d'accès
 
-`npm run db:test` lance les 101 tests pgTAP sur un Supabase **local** (Docker). À relancer après toute modification du schéma ou des règles, avant de pousser en production.
+`npm run db:test` lance les 124 tests pgTAP sur un Supabase **local** (Docker). À relancer après toute modification du schéma ou des règles, avant de pousser en production.
 
 ---
 
@@ -97,8 +98,8 @@ supabase/migrations/20261217100300_sections_initiales.sql         les 3 sections
 | Site URL | `https://<domaine de l'appli>` | Les emails utilisent `{{ .SiteURL }}/auth/confirmer?token_hash=…` |
 | Redirect URLs | `https://<domaine de l'appli>/**` | Retour après invitation / mot de passe oublié |
 | Durée des liens email (OTP) | `86400` s (24 h) | Une invitation reste valable une journée |
-| Modèle « Invite user » | `supabase/templates/invitation.html`, sujet « Vous êtes invité·e sur TEAMLINK » | Email en français |
-| Modèle « Reset password » | `supabase/templates/mot-de-passe.html`, sujet « TEAMLINK : réinitialisation de votre mot de passe » | Email en français |
+| Modèle « Invite user » | `supabase/templates/invitation.html`, sujet « Vous êtes invité·e sur MDCORP » | Email en français |
+| Modèle « Reset password » | `supabase/templates/mot-de-passe.html`, sujet « MDCORP : réinitialisation de votre mot de passe » | Email en français |
 | SMTP | un vrai service (Resend, Brevo…) avec domaine validé | Indispensable avant d'inviter l'équipe |
 
 ---
@@ -183,8 +184,8 @@ Le plan de déploiement proposé (clé de déploiement, Caddy, systemd, migratio
 
 - **Email OTP expiration : `86400` s (24 h)**, pas 3600 : une invitation doit rester valable une journée.
 - **Modèles d'e-mails** : l'appli n'en utilise que deux (inscriptions fermées, pas de lien magique). Reprendre ceux du dépôt sans les réécrire : leurs liens sont déjà au bon format (`{{ .SiteURL }}/auth/confirmer?token_hash={{ .TokenHash }}&type=invite` ou `type=recovery`).
-  - « Invite user » : `supabase/templates/invitation.html`, sujet « Vous êtes invité·e sur TEAMLINK » ;
-  - « Reset password » : `supabase/templates/mot-de-passe.html`, sujet « TEAMLINK : réinitialisation de votre mot de passe ».
+  - « Invite user » : `supabase/templates/invitation.html`, sujet « Vous êtes invité·e sur MDCORP » ;
+  - « Reset password » : `supabase/templates/mot-de-passe.html`, sujet « MDCORP : réinitialisation de votre mot de passe ».
 - **URL** : Site URL `https://mdc.gleamly.fr`, Redirect URLs `https://mdc.gleamly.fr/**`. `NEXT_PUBLIC_SITE_URL=https://mdc.gleamly.fr` (sans `/` final).
 - **systemd** : avec `ProtectSystem=strict`, ajouter `ReadWritePaths=/opt/agenda-mdc/app/.next` (Next écrit dans `.next/cache` à l'exécution). Lancer `next start -H 127.0.0.1 -p 3001` directement (le script `npm start` ne fixe pas l'hôte). Le build demande environ 1,5 à 2 Go de mémoire : ne pas le lancer sous la limite mémoire du service.
 - **Caddy** : l'appli envoie déjà `X-Frame-Options: DENY`, `X-Content-Type-Options`, `Referrer-Policy` et `Permissions-Policy`. Ajouter HSTS, sans envoyer d'autres valeurs pour ces quatre en-têtes. Garder le même mode SSL Cloudflare que `maquettes.gleamly.fr` (Full strict).
@@ -204,3 +205,37 @@ Le plan de déploiement proposé (clé de déploiement, Caddy, systemd, migratio
 5. Créer la boîte `agenda@gleamly.fr`, si l'API OVH ne permet pas de le faire depuis le serveur.
 
 Tout le reste se fait sans repasser par lui. Terminer par les vérifications de la section 8, puis par un compte rendu court.
+
+---
+
+## 11. Rappels SMS des tâches urgentes
+
+Pour chaque tâche **urgente** non terminée, un SMS **24 h avant** son début, puis un **1 h avant**. Le SMS va à la personne assignée ; s'il n'y en a pas, aux responsables de la section. Seuls les comptes actifs qui ont un numéro et n'ont pas coupé les SMS sont concernés. Un même rappel n'est jamais envoyé deux fois ; une tâche déplacée repart avec de nouveaux rappels.
+
+- **Numéros** : chacun saisit le sien dans « Mon profil » (et peut couper les SMS), l'admin peut le saisir dans Équipe. Ils sont rangés dans la table `coordonnees`, lisible seulement par la personne et l'admin.
+- **Envoi** : le script `scripts/envoyer-rappels.mjs` (`npm run rappels`), à lancer **chaque minute** sur le serveur (minuteur systemd, sous l'utilisateur de l'appli). Il demande la liste à la base (`rappels_a_envoyer`), envoie par l'**API OVHcloud SMS**, puis note chaque envoi (`noter_rappel`). Ces deux fonctions et le journal `rappels_envoyes` ne sont accessibles qu'avec la clé secrète.
+- **Texte** : toujours **1 seul SMS** (160 caractères, accents convertis au besoin), par exemple : « MDCORP - URGENT demain 08h00 : Reception palettes quai 2 (Operationnel). mdc.gleamly.fr ».
+
+### Variables du script (en plus de celles de l'appli)
+
+| Variable | Rôle |
+| --- | --- |
+| `SMS_MODE` | `journal` (défaut) : affiche les SMS dans les journaux **sans les envoyer** ; `envoi` : envoie réellement |
+| `SMS_MAX_PAR_PASSAGE` | garde-fou contre un emballement (défaut 30 SMS par minute) |
+| `OVH_APP_KEY`, `OVH_APP_SECRET`, `OVH_CONSUMER_KEY` | clés de l'API OVHcloud, limitées si possible au droit `POST /sms/<service>/jobs` |
+| `OVH_SMS_SERVICE` | le compte SMS OVH, par exemple `sms-ab12345-1` |
+| `OVH_SMS_EXPEDITEUR` | facultatif : `MDCORP` une fois l'expéditeur validé par OVH (ou celui déjà validé pour TEAMLINK) ; vide = OVH envoie depuis un numéro court |
+
+Ces clés sont **secrètes** : un fichier d'environnement en 600, lisible par l'utilisateur de l'appli seul, jamais préfixées `NEXT_PUBLIC_`.
+
+### Mise en place sur le serveur
+
+1. Appliquer la migration `20261220110000_rappels_sms.sql`, puis redéployer l'appli.
+2. Créer le compte SMS OVH, acheter un premier pack de crédits, créer les clés d'API ; demander un expéditeur (`MDCORP`, ou le même que TEAMLINK) (validation par OVH).
+3. Un service systemd `oneshot` qui lance `node scripts/envoyer-rappels.mjs` dans le dossier de l'appli, sous son utilisateur, avec les fichiers d'environnement ; et un minuteur toutes les minutes.
+4. Laisser d'abord `SMS_MODE=journal` et lire les journaux, puis passer à `envoi`.
+5. Test réel : saisir son numéro dans « Mon profil », créer une tâche urgente qui commence dans moins de 24 h et se l'assigner : le SMS part à la minute suivante.
+
+### Même compte OVH que TEAMLINK
+
+MDCORP utilise **le même compte SMS OVH** (mêmes clés, même `OVH_SMS_SERVICE`) que l'agenda multisecteur : les deux applis consomment **les mêmes crédits**. Le plus simple : réutiliser le fichier d'environnement SMS de TEAMLINK pour le minuteur de MDCORP (un minuteur par appli, chacun avec la base Supabase de son appli). Les journaux d'envoi restent séparés (chaque base a le sien).

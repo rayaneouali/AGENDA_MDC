@@ -16,7 +16,7 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
 import { supabaseServeur } from "@/lib/supabase/serveur";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { changerActivation, changerRole, inviter, renvoyerInvitation } from "./actions";
+import { changerActivation, changerRole, changerTelephone, inviter, renvoyerInvitation } from "./actions";
 
 const ADMIN = "a0000000-0000-4000-8000-000000000001";
 const AUTRE = "a0000000-0000-4000-8000-000000000003";
@@ -112,6 +112,7 @@ const toutesLesActions = {
   retirerAcces: () => changerRole(AUTRE, BUREAU, null),
   desactiver: () => changerActivation(AUTRE, false),
   reactiver: () => changerActivation(AUTRE, true),
+  changerTelephone: () => changerTelephone(AUTRE, "06 12 34 56 78"),
 };
 
 beforeEach(() => {
@@ -141,6 +142,29 @@ describe("seul l'admin accède aux fonctions admin", () => {
       });
     }
   }
+});
+
+describe("numéro de portable (rappels SMS)", () => {
+  beforeEach(() => connecter(ADMIN, { est_admin: true, actif: true }));
+
+  it("l'admin enregistre un numéro : converti au format international, écrit avec sa session (RLS)", async () => {
+    const r = await changerTelephone(AUTRE, " 06 12 34 56 78 ");
+    expect(r).toEqual({ ok: true, message: "Numéro enregistré : 06 12 34 56 78." });
+    expect(journal.some((l) => l.startsWith("coordonnees.upsert") && l.includes('"telephone":"+33612345678"'))).toBe(true);
+    expect(supabaseAdmin).not.toHaveBeenCalled();
+  });
+
+  it("un numéro invalide est refusé sans rien écrire", async () => {
+    const r = await changerTelephone(AUTRE, "12345");
+    expect(r.ok).toBe(false);
+    expect(journal.filter((l) => l.startsWith("coordonnees"))).toEqual([]);
+  });
+
+  it("une saisie vide retire le numéro", async () => {
+    const r = await changerTelephone(AUTRE, "  ");
+    expect(r).toEqual({ ok: true, message: "Numéro retiré." });
+    expect(journal.some((l) => l.startsWith("coordonnees.upsert") && l.includes('"telephone":null'))).toBe(true);
+  });
 });
 
 describe("garde-fous côté admin", () => {

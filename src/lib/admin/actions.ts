@@ -6,6 +6,7 @@ import { messageErreur } from "@/lib/domaine/erreurs";
 import type { Role } from "@/lib/domaine/types";
 import { AccesRefuse, exigerAdmin } from "./garde";
 import { estRole, estUuid, normaliserEmail, normaliserNom, sectionsConnues, validerAcces } from "./validation";
+import { afficherTelephone, normaliserTelephone } from "@/lib/domaine/telephone";
 
 /**
  * Actions de l'espace admin, exécutées UNIQUEMENT sur le serveur.
@@ -122,6 +123,25 @@ export async function changerRole(profilId: unknown, sectionId: unknown, role: u
     if (error) return refus(messageErreur(error));
     revalidatePath("/admin");
     return { ok: true, message: `${section.nom} : désormais ${role === "responsable" ? "responsable" : "employé"}.` };
+  });
+}
+
+/**
+ * Enregistre (ou retire, avec une saisie vide) le numéro de portable d'une
+ * personne pour les rappels SMS. Écrit avec la session de l'admin : la RLS
+ * revérifie que c'est bien l'admin. Ne touche pas au choix de la personne de
+ * recevoir ou non les SMS.
+ */
+export async function changerTelephone(profilId: unknown, saisie: unknown): Promise<ResultatAdmin> {
+  return enTantQuAdmin(async ({ supabase }) => {
+    if (!estUuid(profilId) || typeof saisie !== "string") return refus("Paramètres invalides.");
+    const telephone = saisie.trim() ? normaliserTelephone(saisie) : null;
+    if (saisie.trim() && !telephone) return refus("Ce numéro n'est pas valable. Exemple : 06 12 34 56 78.");
+
+    const { error } = await supabase.from("coordonnees").upsert({ profil_id: profilId, telephone }, { onConflict: "profil_id" });
+    if (error) return refus(messageErreur(error));
+    revalidatePath("/admin");
+    return { ok: true, message: telephone ? `Numéro enregistré : ${afficherTelephone(telephone)}.` : "Numéro retiré." };
   });
 }
 
