@@ -15,6 +15,7 @@
     "db:test": "supabase test db",
     "db:types": "supabase gen types typescript --local > src/types/database.ts",
     "creer-admin": "node scripts/creer-admin.mjs",
+    "entreprises": "node scripts/entreprises.mjs",
     "rappels": "node scripts/envoyer-rappels.mjs"
   },
   "dependencies": {

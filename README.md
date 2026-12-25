@@ -174,7 +174,7 @@ npm run db:stop
 
 Supabase doit être démarré pour les tests de la base.
 
-**Tests des règles d'accès (RLS)** : 152 tests pgTAP, exécutés dans Postgres avec les vrais comptes et les vraies règles.
+**Tests des règles d'accès (RLS)** : 313 tests pgTAP, exécutés dans Postgres avec les vrais comptes et les vraies règles.
 
 ```bash
 npm run db:test
@@ -191,6 +191,7 @@ Ils vérifient notamment :
 - un employé ne modifie que le statut d'une tâche qu'on lui a assignée, et ne supprime rien ;
 - seul un responsable des deux sections peut déplacer une tâche d'une section à l'autre ;
 - « créée par » et l'origine ne peuvent pas être falsifiées ;
+- **deux entreprises ne se mélangent jamais** : ni lecture, ni écriture, ni lien de l'une vers l'autre, même pour un admin ;
 - un compte désactivé ou un visiteur non connecté ne voit rien.
 
 **Tests de l'application** (Vitest) :
@@ -286,6 +287,40 @@ Exemple : ajouter une section « SAV ».
 4. Dans **Équipe**, donner un rôle aux personnes concernées. Une nouvelle section n'est visible que de l'admin tant que personne n'y a de rôle.
 
 Rien d'autre à faire : la section apparaît avec sa couleur, son calendrier, sa place dans le Global et sa légende, sa colonne dans l'espace Équipe et sur l'accueil. Les règles d'accès s'appliquent automatiquement.
+
+---
+
+## Plusieurs entreprises
+
+Une installation peut servir plusieurs entreprises, chacune avec son admin, ses comptes et ses sections. Aucune ne voit que les autres existent. Tout se gère sur le serveur, jamais depuis l'application :
+
+```bash
+npm run entreprises -- liste
+```
+
+```bash
+npm run entreprises -- creer "Dupont SARL" --sections-de "MDCORP"
+```
+
+```bash
+npm run creer-admin -- patron@dupont.fr "Prénom Nom" --entreprise "Dupont SARL"
+```
+
+Couper une entreprise (ses comptes ne voient plus rien, ses données restent), puis la rétablir :
+
+```bash
+npm run entreprises -- couper "Dupont SARL"
+```
+
+```bash
+npm run entreprises -- retablir "Dupont SARL"
+```
+
+- Une adresse email appartient à une seule entreprise, et un compte n'en change jamais.
+- Dès qu'il y a plusieurs entreprises, ajouter une section demande de préciser `entreprise_id`.
+- **Trois verrous dans la base** : une règle RLS restrictive « entreprise : cloison » sur chaque table, des liens entre tables qui portent l'entreprise des deux côtés, et rien par défaut pour un compte non rattaché.
+- **Nouvelle table** : elle doit avoir sa règle « entreprise : cloison » (`as restrictive`). Le test `10_entreprises` échoue si on l'oublie.
+- **Clé secrète** : elle passe au-dessus des cloisons. Avant de l'utiliser sur un compte, vérifier avec la session de l'admin que ce compte est dans son entreprise (`estDansMonEntreprise`).
 
 ---
 
@@ -389,10 +424,11 @@ supabase/
     …_fonctions_et_declencheurs.sql   fonctions d'aide (prive.*) et déclencheurs de contrôle
     …_regles_rls.sql             TOUTES les règles d'accès
     …_sections_initiales.sql     les 3 sections et leurs couleurs
-  tests/                      les 152 tests pgTAP des règles d'accès
+  tests/                      les 313 tests pgTAP des règles d'accès
   seed.sql                    les données de démonstration (local uniquement)
   templates/                  les emails en français
 scripts/creer-admin.mjs       création du premier admin
+scripts/entreprises.mjs       créer, couper ou rétablir une entreprise (serveur seulement)
 src/
   proxy.ts                    renvoie vers /connexion quand on n'est pas connecté
   app/                        les pages : accueil, global, section/[slug], admin, profil, connexion…

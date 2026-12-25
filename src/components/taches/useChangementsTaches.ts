@@ -8,6 +8,8 @@ import { ecouterChangements } from "@/lib/domaine/mutations";
  * Appelle `rappel` dès qu'une tâche change :
  *  - modifiée dans cette page (événement local) ;
  *  - ou modifiée par quelqu'un d'autre (temps réel Supabase, filtré par RLS).
+ * Une suppression arrive par la ligne de l'entreprise : Supabase ne filtre pas
+ * les suppressions, la base ne les diffuse donc pas (voir la migration « entreprises »).
  */
 export function useChangementsTaches(rappel: () => void) {
   const refRappel = useRef(rappel);
@@ -27,6 +29,7 @@ export function useChangementsTaches(rappel: () => void) {
     const canal = supabase
       .channel(`taches-${Math.random().toString(36).slice(2)}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "taches" }, declencher)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "entreprises" }, declencher)
       .subscribe();
 
     // Retour sur l'onglet du navigateur après une absence : on rafraîchit.

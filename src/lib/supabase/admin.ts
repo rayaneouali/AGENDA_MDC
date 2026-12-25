@@ -9,7 +9,7 @@ import type { Database } from "@/types/database";
  * - Le fichier commence par `import "server-only"` : s'il était importé par
  *   erreur dans du code navigateur, la compilation échouerait.
  * - La clé n'a pas le préfixe NEXT_PUBLIC_ : Next.js ne l'envoie jamais au navigateur.
- * - Il n'est utilisé que dans src/lib/admin/actions.ts, APRÈS avoir vérifié
+ * - Il n’est utilisé que dans src/lib/admin/, APRÈS avoir vérifié
  *   que la personne connectée est bien l'admin.
  */
 export function supabaseAdmin() {

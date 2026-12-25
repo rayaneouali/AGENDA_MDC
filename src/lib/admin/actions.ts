@@ -49,12 +49,22 @@ function estDejaInscrit(erreur: { message?: string; code?: string }) {
 }
 
 /**
+ * La personne fait-elle partie de l'entreprise de l'admin ? La question passe par
+ * SA session, donc par les cloisons de la base. À poser avant tout usage du client
+ * « super-pouvoirs » sur un compte : lui ne connaît pas les cloisons.
+ */
+async function estDansMonEntreprise({ supabase }: Garde, profilId: string) {
+  const { data, error } = await supabase.from("profils").select("id").eq("id", profilId).maybeSingle();
+  return !error && Boolean(data);
+}
+
+/**
  * Invite une personne par email et lui donne accès aux sections choisies
  * (Opérationnel, Bureau, Projets parallèles), avec un rôle dans chacune.
  * Les sections sont vérifiées AVANT d'envoyer l'invitation.
  */
 export async function inviter(saisie: { email: unknown; nom: unknown; acces: unknown }): Promise<ResultatAdmin> {
-  return enTantQuAdmin(async ({ supabase }) => {
+  return enTantQuAdmin(async ({ supabase, entrepriseId }) => {
     const email = normaliserEmail(saisie.email);
     if (!email) return refus("Adresse email invalide.");
     const nom = normaliserNom(saisie.nom);
@@ -65,7 +75,16 @@ export async function inviter(saisie: { email: unknown; nom: unknown; acces: unk
     if (eSections) return refus(messageErreur(eSections));
     if (!sectionsConnues(acces, sections ?? [])) return refus("Une des sections choisies n'existe pas.");
 
-    const { data, error } = await supabaseAdmin().auth.admin.inviteUserByEmail(email, {
+    // Une adresse déjà utilisée dans une autre entreprise est refusée AVANT l'envoi :
+    // sinon une invitation encore en attente ailleurs serait renvoyée d'ici.
+    const admin = supabaseAdmin();
+    const { data: existant, error: eExistant } = await admin.from("profils").select("entreprise_id").eq("email", email).limit(1).maybeSingle();
+    if (eExistant) return refus(messageErreur(eExistant));
+    if (existant && existant.entreprise_id !== null && existant.entreprise_id !== entrepriseId) {
+      return refus("Un compte existe déjà avec cette adresse email.");
+    }
+
+    const { data, error } = await admin.auth.admin.inviteUserByEmail(email, {
       data: nom ? { nom } : {},
       redirectTo: lienInvitation(),
     });
@@ -74,7 +93,19 @@ export async function inviter(saisie: { email: unknown; nom: unknown; acces: unk
       return refus(messageErreur(error));
     }
 
-    // Le profil est créé automatiquement par la base à la création du compte.
+    // Le profil est créé automatiquement par la base à la création du compte. On le
+    // rattache à l'entreprise de l'admin : d'ici là, il ne voit rien.
+    const { data: rattache, error: eRattache } = await admin
+      .from("profils")
+      .update({ entreprise_id: entrepriseId })
+      .eq("id", data.user.id)
+      .select("entreprise_id")
+      .maybeSingle();
+    if (eRattache || rattache?.entreprise_id !== entrepriseId) {
+      console.error("[admin] rattachement impossible", eRattache);
+      return refus("Invitation envoyée, mais le compte n'a pas pu être rattaché à votre entreprise. Invitez de nouveau cette adresse.");
+    }
+
     const { error: eAcces } = await supabase
       .from("acces_sections")
       .insert(acces.map((a) => ({ profil_id: data.user.id, section_id: a.sectionId, role: a.role })));
@@ -87,8 +118,8 @@ export async function inviter(saisie: { email: unknown; nom: unknown; acces: unk
 
 /** Renvoie l'email d'invitation à quelqu'un qui n'a pas encore activé son compte. */
 export async function renvoyerInvitation(profilId: unknown): Promise<ResultatAdmin> {
-  return enTantQuAdmin(async () => {
-    if (!estUuid(profilId)) return refus("Personne inconnue.");
+  return enTantQuAdmin(async (garde) => {
+    if (!estUuid(profilId) || !(await estDansMonEntreprise(garde, profilId))) return refus("Personne inconnue.");
     const admin = supabaseAdmin();
     const { data, error } = await admin.auth.admin.getUserById(profilId);
     if (error || !data.user?.email) return refus("Personne inconnue.");
@@ -147,12 +178,19 @@ export async function changerTelephone(profilId: unknown, saisie: unknown): Prom
 
 /** Désactive (ou réactive) un compte. Les comptes ne sont jamais supprimés. */
 export async function changerActivation(profilId: unknown, actif: unknown): Promise<ResultatAdmin> {
-  return enTantQuAdmin(async ({ uid }) => {
+  return enTantQuAdmin(async (garde) => {
     if (!estUuid(profilId) || typeof actif !== "boolean") return refus("Paramètres invalides.");
-    if (profilId === uid) return refus("Vous ne pouvez pas désactiver votre propre compte.");
+    if (profilId === garde.uid) return refus("Vous ne pouvez pas désactiver votre propre compte.");
+    if (!(await estDansMonEntreprise(garde, profilId))) return refus("Personne inconnue.");
 
     const admin = supabaseAdmin();
-    const { data: profil, error } = await admin.from("profils").update({ actif }).eq("id", profilId).select("email").maybeSingle();
+    const { data: profil, error } = await admin
+      .from("profils")
+      .update({ actif })
+      .eq("id", profilId)
+      .eq("entreprise_id", garde.entrepriseId)
+      .select("email")
+      .maybeSingle();
     if (error) return refus(messageErreur(error));
     if (!profil) return refus("Personne inconnue.");
 

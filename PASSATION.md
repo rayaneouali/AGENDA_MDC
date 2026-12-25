@@ -75,10 +75,11 @@ supabase/migrations/20261220110000_rappels_sms.sql                rappels SMS : 
 supabase/migrations/20261221100000_chef_equipe.sql                case « chef d'équipe » des tâches (section Opérationnel)
 supabase/migrations/20261222100000_observations.sql               case « observations » des tâches (toutes les sections)
 supabase/migrations/20261222110000_notifications_push.sql        notifications de rappel : table abonnements_push, rappels par notification d'abord
+supabase/migrations/20261226100000_entreprises.sql                niveau « entreprise » : cloison entre entreprises, publication temps réel de `entreprises`, sans diffusion des suppressions
 ```
 
 - Avec **Supabase Cloud** : `npx supabase link --project-ref …` puis `npx supabase db push` (README, section 6a).
-- Avec **Supabase auto-hébergé** : appliquer les 8 fichiers dans l'ordre (par exemple avec `psql`) sur la base, ou utiliser `npx supabase db push --db-url postgresql://…`. La dernière migration ajoute `taches` à la publication `supabase_realtime` si elle existe : vérifier que le temps réel est actif.
+- Avec **Supabase auto-hébergé** : appliquer les 9 fichiers dans l'ordre (par exemple avec `psql`) sur la base, ou utiliser `npx supabase db push --db-url postgresql://…`. La dernière migration ajoute `taches` à la publication `supabase_realtime` si elle existe : vérifier que le temps réel est actif.
 
 ### Ce qu'il ne faut PAS envoyer en production
 
@@ -196,7 +197,7 @@ Le plan de déploiement proposé (clé de déploiement, Caddy, systemd, migratio
 - **Après les migrations**, vérifier :
   - les 4 tables (`sections`, `profils`, `acces_sections`, `taches`), RLS activée ;
   - 3 lignes dans `sections` ;
-  - `taches` dans la publication `supabase_realtime`.
+  - `taches` et `entreprises` dans la publication `supabase_realtime`, sans les suppressions (`pubdelete` à faux).
 - **Premier admin**, une fois le SMTP en place : `npm run creer-admin -- <adresse de Rayane> "Rayane Ouali"`, en tant que `mdc`, avec l'environnement de production (demander l'adresse à Rayane). Si les e-mails ne partent pas encore, utiliser `--mot-de-passe` et laisser Rayane saisir le mot de passe lui-même.
 
 ### Ce que seul Rayane peut faire (à lui présenter en une seule liste, dans l'ordre)

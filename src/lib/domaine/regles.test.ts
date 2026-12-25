@@ -24,6 +24,7 @@ const section = (id: string, slug: string, ordre: number): Section => ({
   nom: slug,
   couleur: "#8052ff",
   ordre,
+  entreprise_id: "e",
   cree_le: "2026-12-01T00:00:00Z",
 });
 

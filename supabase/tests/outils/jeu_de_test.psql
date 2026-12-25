@@ -11,6 +11,11 @@ delete from public.taches;
 delete from public.acces_sections;
 update public.profils set est_admin = false;
 
+-- Une seule entreprise au départ : la première.
+delete from public.sections where entreprise_id <> (select id from public.entreprises order by cree_le limit 1);
+delete from public.profils where entreprise_id is distinct from (select id from public.entreprises order by cree_le limit 1);
+delete from public.entreprises where id <> (select id from public.entreprises order by cree_le limit 1);
+
 -- Outils : se connecter en tant que quelqu'un / en tant que visiteur anonyme.
 create schema tests;
 
