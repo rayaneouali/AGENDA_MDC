@@ -61,7 +61,7 @@ select results_eq(
 
 reset role;
 select tests.se_connecter('admin@rls.test');
-select is((select count(distinct couleur)::int from public.sections), 3, 'Les 3 sections ont 3 couleurs différentes');
+select is((select count(distinct couleur)::int from public.sections), 4, 'Les 4 sections ont 4 couleurs différentes');
 select is_empty(
   $$ select 1 from public.sections where couleur in ('#ff4d5e', '#ffb829') $$,
   'Aucune section n''utilise le rouge de l''urgence ni l''ambre'

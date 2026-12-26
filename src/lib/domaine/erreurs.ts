@@ -13,6 +13,9 @@ export function messageErreur(erreur: unknown): string {
   }
   if (message.includes("taches_fin_apres_debut")) return "L'heure de fin doit être après l'heure de début.";
   if (message.includes("taches_titre_non_vide")) return "Le titre est obligatoire (200 caractères maximum).";
+  if (message.includes("dossiers_fin_apres_debut")) return "Le dernier jour doit être après le premier.";
+  if (message.includes("dossiers_nom_non_vide")) return "Le nom du dossier est obligatoire (160 caractères maximum).";
+  if (message.includes("dossiers_dates_plausibles")) return "Vérifiez l'année des dates.";
   if (message.includes("Invalid login credentials")) return "Email ou mot de passe incorrect.";
   if (message.includes("Email not confirmed")) return "Votre adresse email n'est pas encore confirmée.";
   if (message.includes("User is banned")) return "Ce compte a été désactivé. Contactez l'administrateur.";

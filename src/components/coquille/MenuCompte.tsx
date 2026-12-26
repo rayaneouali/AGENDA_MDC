@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { LogOut, UserRound } from "lucide-react";
 import { useContexte } from "@/components/fournisseurs/FournisseurContexte";
 import { Avatar } from "@/components/ui/Avatar";
+import { toutesMesSections } from "@/lib/domaine/sections";
 import { ROLES, nomAffiche } from "@/lib/domaine/libelles";
 import { Credit } from "@/components/marque/RaynStudio";
 
@@ -28,7 +29,7 @@ export function MenuCompte() {
 
   const roles = ctx.moi.est_admin
     ? [{ id: "admin", section: "Toutes les sections", couleur: null, role: "Administrateur" }]
-    : ctx.sections.map((s) => ({ id: s.id, section: s.nom, couleur: s.couleur, role: ctx.mesRoles[s.id] ? ROLES[ctx.mesRoles[s.id]] : "—" }));
+    : toutesMesSections(ctx).map((s) => ({ id: s.id, section: s.nom, couleur: s.couleur, role: ctx.mesRoles[s.id] ? ROLES[ctx.mesRoles[s.id]] : "—" }));
 
   return (
     <div ref={ref} className="relative">

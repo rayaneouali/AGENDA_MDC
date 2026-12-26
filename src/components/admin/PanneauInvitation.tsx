@@ -101,7 +101,10 @@ function Formulaire({
               <div key={s.id} className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
                 <span className="flex items-center gap-2.5 text-[0.95rem]">
                   <span className="size-2 rounded-full" style={{ background: s.couleur }} />
-                  {s.nom}
+                  <span>
+                    {s.nom}
+                    {s.genre === "dossiers" && <span className="block text-xs text-cendre">Employé : consulte. Responsable : gère.</span>}
+                  </span>
                 </span>
                 <div className="sm:w-[19rem]">
                   <SelecteurRole

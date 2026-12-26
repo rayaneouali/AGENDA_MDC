@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarDays, House, Layers3, Users } from "lucide-react";
+import { CalendarDays, ChartNoAxesGantt, House, Layers3, Users } from "lucide-react";
 import { clsx } from "clsx";
 import { useContexte } from "@/components/fournisseurs/FournisseurContexte";
 import { estActif, liensNavigation } from "./liens";
 
-/** Barre de navigation fixée en bas de l'écran (téléphone). */
+const ICONES = { accueil: House, global: Layers3, section: CalendarDays, dossiers: ChartNoAxesGantt, admin: Users };
+
+/** Barre de navigation fixée en bas de l'écran (téléphone et tablette). */
 export function BarreMobile({ actionFlottante }: { actionFlottante?: React.ReactNode }) {
   const ctx = useContexte();
   const chemin = usePathname();
@@ -16,23 +18,23 @@ export function BarreMobile({ actionFlottante }: { actionFlottante?: React.React
   return (
     <>
       {actionFlottante && (
-        <div className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] right-4 z-40 md:hidden">{actionFlottante}</div>
+        <div className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] right-4 z-40 lg:hidden">{actionFlottante}</div>
       )}
       <nav
         aria-label="Navigation principale"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.07] bg-black/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.07] bg-black/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden"
       >
-        <div className="flex h-[4.25rem] items-stretch overflow-x-auto px-2">
+        <div className="flex h-[4.25rem] items-stretch overflow-x-auto px-1.5">
           {liens.map((lien) => {
             const actif = estActif(chemin, lien.href);
-            const Icone = lien.type === "accueil" ? House : lien.type === "admin" ? Users : lien.type === "global" ? Layers3 : CalendarDays;
+            const Icone = ICONES[lien.type];
             return (
               <Link
                 key={lien.href}
                 href={lien.href}
                 aria-current={actif ? "page" : undefined}
                 className={clsx(
-                  "relative flex min-w-[3.9rem] flex-1 flex-col items-center justify-center gap-1 text-[0.68rem] font-medium tracking-wide transition-colors",
+                  "relative flex min-w-[2.75rem] flex-auto flex-col items-center justify-center gap-1 text-[0.68rem] font-medium transition-colors",
                   actif ? "text-white" : "text-cendre",
                 )}
               >

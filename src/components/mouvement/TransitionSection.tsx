@@ -35,7 +35,7 @@ export function TransitionSection({ rang, couleurs, children }: { rang: number; 
     <div className="relative">
       <motion.div
         aria-hidden="true"
-        className="pointer-events-none absolute -inset-x-16 -top-24 -z-10 h-[30rem]"
+        className="pointer-events-none absolute -inset-x-16 -top-32 -z-10 h-[32rem] [mask-image:linear-gradient(to_right,transparent,black_18%)]"
         style={{ background: voile }}
         initial={{ opacity: 0, x: sens * 220, scaleX: sens ? 1.3 : 1 }}
         animate={{ opacity: 1, x: 0, scaleX: 1 }}

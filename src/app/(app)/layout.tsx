@@ -27,7 +27,7 @@ export default async function LayoutApplication({ children }: { children: React.
                 <LogoVivant mode="fond" repos={0.42} delai={700} className="text-[0.95rem] text-white" />
               </div>
               <EnTete actionPrincipale={<BoutonNouvelleTache />} />
-              <main className="mx-auto w-full max-w-[1280px] px-4 pb-36 pt-4 md:px-10 md:pb-16 md:pt-8">
+              <main className="mx-auto w-full max-w-[1280px] px-4 pb-36 pt-4 md:px-10 md:pt-8 lg:pb-16">
                 {/* iPhone, iPad, Android : comment installer l'appli (rien sur ordinateur ni dans l'appli installée). */}
                 <BanniereInstallation />
                 {children}

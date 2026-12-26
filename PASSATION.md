@@ -9,7 +9,7 @@ Document destiné à la personne (ou à l'agent) qui reprend le projet pour l'h�
 | Élément | Valeur |
 | --- | --- |
 | Dépôt | `rayaneouali/AGENDA_MDC`, branche `main` |
-| Application | Agenda d'équipe pour l'activité rayonnage : 3 sections (Opérationnel, Bureau, Projets parallèles), calendrier par section, calendrier Global, espace admin « Équipe » |
+| Application | Agenda d'équipe pour l'activité rayonnage : 3 calendriers (Opérationnel, Bureau, Projets parallèles), calendrier Global, frise des Dossiers, espace admin « Équipe » |
 | Front + serveur | Next.js **16.5.1** (App Router, rendu à la demande), React 19.3, TypeScript |
 | Données + comptes | Supabase : Postgres, Auth (email + mot de passe, invitations), Realtime, règles **RLS** |
 | Autres bibliothèques | FullCalendar 7, Tailwind CSS 4, Framer Motion (`motion`), React Three Fiber + three.js (décor 3D de la connexion et de l'accueil) |
@@ -40,9 +40,10 @@ Modèle de données (détail dans `supabase/migrations/`) :
 
 | Table | Rôle |
 | --- | --- |
-| `sections` | Les sections (slug, nom, couleur, ordre). Une section s'ajoute avec une ligne SQL (README, section 5). |
+| `sections` | Les sections (slug, nom, couleur, ordre, genre : `calendrier` ou `dossiers`). Une section s'ajoute avec une ligne SQL (README, section 5). |
 | `profils` | Une ligne par compte (nom, `est_admin`, `actif`), créée automatiquement à la création du compte Auth. |
 | `acces_sections` | Rôle d'une personne dans une section : `employe` ou `responsable`. |
+| `dossiers` | Les dossiers de la frise : nom, client, premier et dernier jour, couleur, observations. |
 | `taches` | Les tâches (section, titre, début/fin, statut, urgente, assignée à, créée par, origine). |
 
 ---
@@ -76,10 +77,11 @@ supabase/migrations/20261221100000_chef_equipe.sql                case « chef d
 supabase/migrations/20261222100000_observations.sql               case « observations » des tâches (toutes les sections)
 supabase/migrations/20261222110000_notifications_push.sql        notifications de rappel : table abonnements_push, rappels par notification d'abord
 supabase/migrations/20261226100000_entreprises.sql                niveau « entreprise » : cloison entre entreprises, publication temps réel de `entreprises`, sans diffusion des suppressions
+supabase/migrations/20261226120000_dossiers.sql                  section « Dossiers » : table dossiers (dates en jours), règles d'accès, publication temps réel
 ```
 
 - Avec **Supabase Cloud** : `npx supabase link --project-ref …` puis `npx supabase db push` (README, section 6a).
-- Avec **Supabase auto-hébergé** : appliquer les 9 fichiers dans l'ordre (par exemple avec `psql`) sur la base, ou utiliser `npx supabase db push --db-url postgresql://…`. La dernière migration ajoute `taches` à la publication `supabase_realtime` si elle existe : vérifier que le temps réel est actif.
+- Avec **Supabase auto-hébergé** : appliquer les 10 fichiers dans l'ordre (par exemple avec `psql`) sur la base, ou utiliser `npx supabase db push --db-url postgresql://…`. Les migrations ajoutent `taches`, `dossiers` et `entreprises` à la publication `supabase_realtime` si elle existe : vérifier que le temps réel est actif.
 
 ### Ce qu'il ne faut PAS envoyer en production
 
@@ -195,8 +197,8 @@ Le plan de déploiement proposé (clé de déploiement, Caddy, systemd, migratio
 - **Caddy** : l'appli envoie déjà `X-Frame-Options: DENY`, `X-Content-Type-Options`, `Referrer-Policy` et `Permissions-Policy`. Ajouter HSTS, sans envoyer d'autres valeurs pour ces quatre en-têtes. Garder le même mode SSL Cloudflare que `maquettes.gleamly.fr` (Full strict).
 - **Contrôle de la clé secrète** après chaque build (aucune occurrence dans `.next/static`, aucune variable secrète préfixée `NEXT_PUBLIC_`) : garder tel que prévu.
 - **Après les migrations**, vérifier :
-  - les 4 tables (`sections`, `profils`, `acces_sections`, `taches`), RLS activée ;
-  - 3 lignes dans `sections` ;
+  - les tables `sections`, `profils`, `acces_sections`, `taches` et `dossiers`, RLS activée ;
+  - 4 lignes dans `sections` (dont « Dossiers », `genre = 'dossiers'`) ;
   - `taches` et `entreprises` dans la publication `supabase_realtime`, sans les suppressions (`pubdelete` à faux).
 - **Premier admin**, une fois le SMTP en place : `npm run creer-admin -- <adresse de Rayane> "Rayane Ouali"`, en tant que `mdc`, avec l'environnement de production (demander l'adresse à Rayane). Si les e-mails ne partent pas encore, utiliser `--mot-de-passe` et laisser Rayane saisir le mot de passe lui-même.
 

@@ -35,7 +35,7 @@ export function FournisseurNotifications({ children }: { children: React.ReactNo
       {children}
       <div
         aria-live="polite"
-        className="pointer-events-none fixed inset-x-0 bottom-[calc(10.25rem+env(safe-area-inset-bottom))] z-[70] flex flex-col items-center gap-2 px-4 md:bottom-8"
+        className="pointer-events-none fixed inset-x-0 bottom-[calc(10.25rem+env(safe-area-inset-bottom))] z-[70] flex flex-col items-center gap-2 px-4 lg:bottom-8"
       >
         {liste.map((n) => {
           const Icone = n.ton === "succes" ? Check : n.ton === "erreur" ? AlertTriangle : Info;

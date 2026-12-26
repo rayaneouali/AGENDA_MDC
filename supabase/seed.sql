@@ -11,7 +11,7 @@
 --   thomas@rayonnage.test   Employé Projets parallèles
 --   karim@rayonnage.test    Employé Bureau + Projets parallèles (calendrier Global à 2 sections)
 --
--- Sections : Opérationnel, Bureau, Projets parallèles.
+-- Sections : Opérationnel, Bureau, Projets parallèles, et Dossiers (la frise).
 -- Dans chaque section : des tâches urgentes, manquées, créées par un employé,
 -- et d'autres avec seulement le titre et l'heure.
 --
@@ -72,7 +72,9 @@ from (values
   ('nadia@rayonnage.test',  'bureau',             'employe'),
   ('thomas@rayonnage.test', 'projets-paralleles', 'employe'),
   ('karim@rayonnage.test',  'bureau',             'employe'),
-  ('karim@rayonnage.test',  'projets-paralleles', 'employe')
+  ('karim@rayonnage.test',  'projets-paralleles', 'employe'),
+  ('sophie@rayonnage.test', 'dossiers',           'responsable'),
+  ('nadia@rayonnage.test',  'dossiers',           'employe')
 ) as r(email, section, role)
 join public.profils p on p.email = r.email
 join public.sections s on s.slug = r.section;
@@ -193,3 +195,22 @@ update public.taches set chef_equipe = 'Karim Benali'
 -- Observations sur une tâche de démonstration.
 update public.taches set observations = E'Accès par le quai 2.\nPrévoir des gants et le transpalette.'
   where titre = 'Montage racks allée C';
+
+-- -----------------------------------------------------------------------------
+-- Dossiers : plusieurs se chevauchent, un est fini, d'autres sont à venir
+-- -----------------------------------------------------------------------------
+insert into public.dossiers (section_id, nom, client, debut, fin, couleur, observations, cree_par)
+select s.id, d.nom, d.client, (now() at time zone 'Europe/Paris')::date + d.debut, (now() at time zone 'Europe/Paris')::date + d.fin,
+       d.couleur, d.observations, p.id
+from (values
+  ('Entrepôt de Corbas, 1 200 palettes',  'Logis Sud',            -34,  12, '#8052ff', E'Livraison en deux fois.\nContact sur place : le chef de quai.'),
+  ('Extension mezzanine',                 'Atelier Nord',         -12,  25, '#4c9dff', null),
+  ('Mise en conformité des lisses',       'Pharma Distribution',   -5,   4, '#2fcf9b', null),
+  ('Cantilever extérieur',                'Bois & Dérivés',         9,  48, '#e07adf', 'Attendre la dalle.'),
+  ('Magasin de Vénissieux',               'Bricolage du Rhône',    16,  30, '#46c8e8', null),
+  ('Rayonnage dynamique, phase 2',        'Logis Sud',             40,  96, '#b6d94c', null),
+  ('Démontage du site de Givors',         'Ferro Stock',          -60, -20, '#f08a5d', null),
+  ('Contrat de contrôle annuel',          null,                     0, 200, '#9aa7ff', null)
+) as d(nom, client, debut, fin, couleur, observations)
+cross join (select id from public.sections where genre = 'dossiers') s
+cross join (select id from public.profils where email = 'patron@rayonnage.test') p;

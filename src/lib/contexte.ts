@@ -37,7 +37,8 @@ export const chargerContexte = cache(async (): Promise<Contexte> => {
 
   return {
     moi: moi.data,
-    sections: sections.data ?? [],
+    sections: (sections.data ?? []).filter((s) => s.genre !== "dossiers"),
+    sectionDossiers: (sections.data ?? []).find((s) => s.genre === "dossiers") ?? null,
     mesRoles,
     personnes: personnes.data ?? [],
     acces: acces.data ?? [],

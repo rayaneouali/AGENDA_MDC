@@ -34,7 +34,7 @@ function appliquer(membres: Membre[], c: Changement): Membre[] {
 }
 
 export function EspaceEquipe({ equipe }: { equipe: Equipe }) {
-  // Une colonne par section (Opérationnel, Bureau, Projets parallèles).
+  // Une colonne par section (Opérationnel, Bureau, Projets parallèles, Dossiers).
   const { sections, moiId } = equipe;
   const { notifier } = useNotifications();
   const [membres, appliquerOptimiste] = useOptimistic(equipe.membres, appliquer);
@@ -89,7 +89,7 @@ export function EspaceEquipe({ equipe }: { equipe: Equipe }) {
       changerTelephone(m.id, saisie),
     );
 
-  const colonnes = `minmax(17rem,1.3fr) repeat(${sections.length}, minmax(15.5rem,1fr)) 14rem`;
+  const colonnes = `minmax(17rem,1.3fr) repeat(${sections.length}, minmax(13.5rem,1fr)) 14rem`;
 
   return (
     <div className="animate-apparition">
@@ -150,7 +150,7 @@ export function EspaceEquipe({ equipe }: { equipe: Equipe }) {
 
       {/* Tableau (ordinateur) */}
       <div className="hidden overflow-x-auto rounded-[24px] border border-white/[0.07] bg-nuit-1/80 md:block">
-        <div style={{ minWidth: `calc(17rem + ${sections.length} * 15.5rem + 14rem + ${sections.length + 1}rem + 3rem)` }}>
+        <div style={{ minWidth: `calc(17rem + ${sections.length} * 13.5rem + 14rem + ${sections.length + 1}rem + 3rem)` }}>
           <div className="grid items-center gap-4 border-b border-white/[0.06] px-6 py-4" style={{ gridTemplateColumns: colonnes }}>
             <span className="etiquette text-[0.66rem] text-cendre">Personne</span>
             {sections.map((s) => (
@@ -249,7 +249,8 @@ export function EspaceEquipe({ equipe }: { equipe: Equipe }) {
 
       <p className="mt-6 text-xs leading-relaxed text-[#6b6b73]">
         Le statut d&apos;administrateur ne se donne pas depuis l&apos;application (voir le README, « Créer le premier admin »). Les comptes ne sont jamais
-        supprimés : un compte désactivé ne peut plus se connecter et ne voit plus rien, mais ses tâches restent.
+        supprimés : un compte désactivé ne peut plus se connecter et ne voit plus rien, mais ses tâches restent. Dans « Dossiers », un employé
+        consulte la frise ; un responsable crée, modifie et supprime les dossiers.
       </p>
 
       {invitation && <PanneauInvitation sections={sections} fermer={() => setInvitation(false)} />}

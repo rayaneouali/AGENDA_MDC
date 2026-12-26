@@ -81,3 +81,8 @@ export function sectionParDefaut(ctx: Contexte, slug: string | null): string | n
 export function sectionsEncadrees(ctx: Contexte) {
   return ctx.sections.filter((s) => estEncadrement(ctx, s.id));
 }
+
+/** Peut créer, modifier et supprimer les dossiers (les autres membres de la section les consultent). */
+export function peutGererDossiers(ctx: Contexte) {
+  return ctx.sectionDossiers !== null && estEncadrement(ctx, ctx.sectionDossiers.id);
+}

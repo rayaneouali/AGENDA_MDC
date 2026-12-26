@@ -89,6 +89,32 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"dossiers": {
+                  Row: {
+                    "client": string | null,"couleur": string,"cree_le": string,"cree_par": string,"debut": string,"entreprise_id": string,"fin": string,"id": string,"modifie_le": string,"nom": string,"observations": string | null,"section_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "client"?: string | null,"couleur": string,"cree_le"?: string,"cree_par"?: string,"debut": string,"entreprise_id"?: string,"fin": string,"id"?: string,"modifie_le"?: string,"nom": string,"observations"?: string | null,"section_id": string
+                  }
+                  Update: {
+                    "client"?: string | null,"couleur"?: string,"cree_le"?: string,"cree_par"?: string,"debut"?: string,"entreprise_id"?: string,"fin"?: string,"id"?: string,"modifie_le"?: string,"nom"?: string,"observations"?: string | null,"section_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "dossiers_cree_par_fkey"
+      columns: ["cree_par","entreprise_id"]
+isOneToOne: false
+      referencedRelation: "profils"
+      referencedColumns: ["id","entreprise_id"]
+    },{
+      foreignKeyName: "dossiers_section_id_fkey"
+      columns: ["section_id","entreprise_id"]
+isOneToOne: false
+      referencedRelation: "sections"
+      referencedColumns: ["id","entreprise_id"]
+    }
+                  ]
                 },"entreprises": {
                   Row: {
                     "actif": boolean,"cree_le": string,"derniere_suppression": string | null,"id": string,"nom": string
@@ -151,14 +177,14 @@ isOneToOne: false
                   ]
                 },"sections": {
                   Row: {
-                    "couleur": string,"cree_le": string,"entreprise_id": string,"id": string,"nom": string,"ordre": number,"slug": string
+                    "couleur": string,"cree_le": string,"entreprise_id": string,"genre": string,"id": string,"nom": string,"ordre": number,"slug": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "couleur": string,"cree_le"?: string,"entreprise_id"?: string,"id"?: string,"nom": string,"ordre"?: number,"slug": string
+                    "couleur": string,"cree_le"?: string,"entreprise_id"?: string,"genre"?: string,"id"?: string,"nom": string,"ordre"?: number,"slug": string
                   }
                   Update: {
-                    "couleur"?: string,"cree_le"?: string,"entreprise_id"?: string,"id"?: string,"nom"?: string,"ordre"?: number,"slug"?: string
+                    "couleur"?: string,"cree_le"?: string,"entreprise_id"?: string,"genre"?: string,"id"?: string,"nom"?: string,"ordre"?: number,"slug"?: string
                   }
                   Relationships: [
                     {

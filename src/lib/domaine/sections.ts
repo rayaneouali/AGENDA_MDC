@@ -1,7 +1,8 @@
-import type { Section } from "./types";
+import type { Contexte, Section } from "./types";
 
 /**
- * Les sections du rayonnage (Opérationnel, Bureau, Projets parallèles).
+ * Les calendriers du rayonnage (Opérationnel, Bureau, Projets parallèles).
+ * La section « Dossiers » est à part : une frise, voir dossiers.ts.
  *
  * Chaque section a sa couleur, enregistrée en base : c'est elle qui colore ses
  * tâches dans tous les calendriers. Le rouge (urgence) et l'ambre ne sont
@@ -42,4 +43,9 @@ export function melangerAvecFond(hex: string, part = 0.34, fond = "#0b0b0e") {
   const a = lire(/^#[0-9a-f]{6}$/i.test(hex) ? hex : COULEUR_PAR_DEFAUT);
   const b = lire(fond);
   return `#${a.map((c, i) => Math.round(c * part + b[i] * (1 - part)).toString(16).padStart(2, "0")).join("")}`;
+}
+
+/** Toutes mes sections, « Dossiers » comprise (pour la liste de mes accès). */
+export function toutesMesSections(ctx: Pick<Contexte, "sections" | "sectionDossiers">) {
+  return ctx.sectionDossiers ? [...ctx.sections, ctx.sectionDossiers] : ctx.sections;
 }

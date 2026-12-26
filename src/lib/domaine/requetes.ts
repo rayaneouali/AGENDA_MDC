@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database";
 import { bornesAccueil, maintenant } from "./dates";
-import { SELECTION_TACHE, type Tache } from "./types";
+import { SELECTION_DOSSIER, SELECTION_TACHE, type Dossier, type Tache } from "./types";
 
 type Client = SupabaseClient<Database>;
 
@@ -111,4 +111,11 @@ export async function tachesAccueil(supabase: Client): Promise<Accueil> {
 /** Une tâche « manquée » : début passé et toujours « à faire ». */
 export function estManquee(t: Pick<Tache, "debut" | "statut">, ref: Date = new Date()) {
   return t.statut === "a_faire" && new Date(t.debut) < ref;
+}
+
+/** Tous les dossiers visibles, du premier qui commence au dernier. */
+export async function tousLesDossiers(supabase: Client): Promise<Dossier[]> {
+  const { data, error } = await supabase.from("dossiers").select(SELECTION_DOSSIER).order("debut", { ascending: false }).limit(1000);
+  if (error) throw error;
+  return ((data ?? []) as unknown as Dossier[]).reverse();
 }

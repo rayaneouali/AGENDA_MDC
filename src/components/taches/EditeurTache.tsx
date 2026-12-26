@@ -669,7 +669,7 @@ function Lecture({
 /* Petits éléments                                                     */
 /* ------------------------------------------------------------------ */
 
-function Rubrique({ libelle, icone, children }: { libelle: string; icone?: React.ReactNode; children: React.ReactNode }) {
+export function Rubrique({ libelle, icone, children }: { libelle: string; icone?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className="mt-6">
       <h3 className="etiquette mb-2.5 flex items-center gap-1.5 text-[0.68rem] text-cendre">
@@ -681,7 +681,7 @@ function Rubrique({ libelle, icone, children }: { libelle: string; icone?: React
   );
 }
 
-function ChampIcone({
+export function ChampIcone({
   icone,
   libelle,
   valeur,
@@ -735,7 +735,7 @@ function PastillePersonne({
   );
 }
 
-function LigneDetail({
+export function LigneDetail({
   icone,
   libelle,
   valeur,

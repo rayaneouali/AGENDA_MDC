@@ -23,11 +23,13 @@ export function NavigationPrincipale() {
     maj();
     const obs = new ResizeObserver(maj);
     obs.observe(el);
+    // Le bouton actif peut se déplacer sans changer de taille quand les autres libellés raccourcissent.
+    obs.observe(el.parentElement!);
     return () => obs.disconnect();
   }, [indexActif, liens.length]);
 
   return (
-    <nav aria-label="Navigation principale" className="relative hidden items-center rounded-full border border-white/[0.07] bg-white/[0.03] p-1 md:flex">
+    <nav aria-label="Navigation principale" className="relative hidden items-center rounded-full border border-white/[0.07] bg-white/[0.03] p-1 lg:flex">
       {indicateur && (
         <span
           aria-hidden="true"
@@ -46,7 +48,7 @@ export function NavigationPrincipale() {
             }}
             aria-current={actif ? "page" : undefined}
             className={clsx(
-              "etiquette relative z-10 flex items-center gap-2 rounded-full px-4 py-2.5 !text-[0.72rem] transition-colors duration-300",
+              "etiquette relative z-10 flex items-center gap-2 whitespace-nowrap rounded-full px-2.5 py-2.5 !text-[0.72rem] xl:px-3 transition-colors duration-300",
               actif ? "text-white" : "text-cendre hover:text-white",
             )}
           >
@@ -57,7 +59,9 @@ export function NavigationPrincipale() {
                 style={{ background: lien.teinte, transform: actif ? "scale(1.4)" : "scale(1)" }}
               />
             )}
-            {lien.libelle}
+            {/* Petit écran d'ordinateur : « Projets » au lieu de « Projets parallèles ». */}
+            <span className="xl:hidden">{lien.court}</span>
+            <span className="hidden xl:inline">{lien.libelle}</span>
           </Link>
         );
       })}

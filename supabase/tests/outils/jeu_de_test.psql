@@ -7,6 +7,7 @@
 create extension if not exists pgtap with schema extensions;
 
 -- On part d'une base propre (le seed est ignoré le temps du test).
+delete from public.dossiers;
 delete from public.taches;
 delete from public.acces_sections;
 update public.profils set est_admin = false;
@@ -70,7 +71,7 @@ from (values
 update public.profils set est_admin = true where email = 'admin@rls.test';
 update public.profils set actif = false where email = 'inactif@rls.test';
 
--- Les 3 sections : Opérationnel, Bureau, Projets parallèles.
+-- Les 3 calendriers : Opérationnel, Bureau, Projets parallèles (personne n'a accès à Dossiers).
 insert into public.acces_sections (profil_id, section_id, role) values
   (tests.id('resp.op@rls.test'),     tests.section('operationnel'),       'responsable'),
   (tests.id('resp.bureau@rls.test'), tests.section('bureau'),             'responsable'),

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { toutesMesSections } from "@/lib/domaine/sections";
 import { chargerContexte } from "@/lib/contexte";
 import { supabaseServeur } from "@/lib/supabase/serveur";
 import { ROLES } from "@/lib/domaine/libelles";
@@ -35,7 +36,7 @@ export default async function PageProfil() {
             </div>
           ) : (
             <>
-              {ctx.sections.map((s) => (
+              {toutesMesSections(ctx).map((s) => (
                 <div key={s.id} className="flex items-center justify-between rounded-2xl border border-white/[0.07] px-4 py-3">
                   <span className="flex items-center gap-3">
                     <span className="size-2 rounded-full" style={{ background: s.couleur }} />
@@ -44,7 +45,7 @@ export default async function PageProfil() {
                   <span className="etiquette text-brume">{ROLES[ctx.mesRoles[s.id]]}</span>
                 </div>
               ))}
-              {!ctx.sections.length && (
+              {!toutesMesSections(ctx).length && (
                 <p className="rounded-2xl border border-dashed border-white/10 px-4 py-3 text-sm text-cendre">
                   Aucune section pour le moment : l&apos;administrateur vous en ouvrira une.
                 </p>

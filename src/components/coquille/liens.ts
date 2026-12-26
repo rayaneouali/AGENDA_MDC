@@ -4,13 +4,13 @@ import { aCalendrierGlobal } from "@/lib/domaine/sections";
 export type LienNavigation = {
   href: string;
   libelle: string;
-  /** Libellé court pour la barre du téléphone. */
+  /** Libellé court pour la barre du bas et les petits écrans d'ordinateur. */
   court: string;
-  type: "accueil" | "global" | "section" | "admin";
+  type: "accueil" | "global" | "section" | "dossiers" | "admin";
   teinte?: string;
 };
 
-/** « Projets parallèles » → « Projets » sur téléphone ; les noms courts restent entiers. */
+/** « Projets parallèles » → « Projets » quand la place manque ; les noms courts restent entiers. */
 function libelleCourt(nom: string) {
   return nom.length <= 12 ? nom : nom.split(/\s+/)[0];
 }
@@ -29,6 +29,17 @@ export function liensNavigation(ctx: Contexte): LienNavigation[] {
       type: "section" as const,
       teinte: s.couleur,
     })),
+    ...(ctx.sectionDossiers
+      ? [
+          {
+            href: "/dossiers",
+            libelle: ctx.sectionDossiers.nom,
+            court: libelleCourt(ctx.sectionDossiers.nom),
+            type: "dossiers" as const,
+            teinte: ctx.sectionDossiers.couleur,
+          },
+        ]
+      : []),
     ...(ctx.moi.est_admin ? [{ href: "/admin", libelle: "Équipe", court: "Équipe", type: "admin" as const }] : []),
   ];
 }

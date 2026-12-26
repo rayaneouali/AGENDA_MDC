@@ -5,13 +5,13 @@ import { supabaseNavigateur } from "@/lib/supabase/navigateur";
 import { ecouterChangements } from "@/lib/domaine/mutations";
 
 /**
- * Appelle `rappel` dès qu'une tâche change :
+ * Appelle `rappel` dès qu'une tâche (ou un dossier) change :
  *  - modifiée dans cette page (événement local) ;
  *  - ou modifiée par quelqu'un d'autre (temps réel Supabase, filtré par RLS).
  * Une suppression arrive par la ligne de l'entreprise : Supabase ne filtre pas
  * les suppressions, la base ne les diffuse donc pas (voir la migration « entreprises »).
  */
-export function useChangementsTaches(rappel: () => void) {
+export function useChangementsTaches(rappel: () => void, table: "taches" | "dossiers" = "taches") {
   const refRappel = useRef(rappel);
   useEffect(() => {
     refRappel.current = rappel;
@@ -27,8 +27,8 @@ export function useChangementsTaches(rappel: () => void) {
     const arreterLocal = ecouterChangements(declencher);
     const supabase = supabaseNavigateur();
     const canal = supabase
-      .channel(`taches-${Math.random().toString(36).slice(2)}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "taches" }, declencher)
+      .channel(`${table}-${Math.random().toString(36).slice(2)}`)
+      .on("postgres_changes", { event: "*", schema: "public", table }, declencher)
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "entreprises" }, declencher)
       .subscribe();
 
@@ -44,5 +44,5 @@ export function useChangementsTaches(rappel: () => void) {
       supabase.removeChannel(canal);
       document.removeEventListener("visibilitychange", auRetour);
     };
-  }, []);
+  }, [table]);
 }

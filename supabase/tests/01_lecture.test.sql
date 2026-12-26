@@ -167,8 +167,8 @@ select tests.se_connecter('admin@rls.test');
 select is((select count(*)::int from public.taches), 11, 'L''admin voit toutes les tâches de toutes les sections');
 select results_eq(
   $$ select slug from public.sections order by ordre $$,
-  array['operationnel', 'bureau', 'projets-paralleles'],
-  'L''admin voit les 3 sections, dans l''ordre'
+  array['operationnel', 'bureau', 'projets-paralleles', 'dossiers'],
+  'L''admin voit les 4 sections, dans l''ordre'
 );
 select is((select count(*)::int from public.profils where email like '%@rls.test'), 10, 'L''admin voit tous les profils');
 

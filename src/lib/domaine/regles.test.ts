@@ -4,6 +4,7 @@ import {
   estEncadrement,
   peutChangerStatut,
   peutCreerDans,
+  peutGererDossiers,
   peutModifierEntierement,
   peutSupprimer,
   pourquoiNonDeplacable,
@@ -11,6 +12,8 @@ import {
   sectionsCreables,
   sectionsEncadrees,
 } from "./regles";
+import { liensNavigation } from "@/components/coquille/liens";
+import { toutesMesSections } from "./sections";
 import type { Contexte, Role, Section } from "./types";
 
 /**
@@ -18,12 +21,13 @@ import type { Contexte, Role, Section } from "./types";
  * La vraie barrière reste la base (RLS), testée par les tests pgTAP.
  */
 
-const section = (id: string, slug: string, ordre: number): Section => ({
+const section = (id: string, slug: string, ordre: number, genre = "calendrier"): Section => ({
   id,
   slug,
   nom: slug,
   couleur: "#8052ff",
   ordre,
+  genre,
   entreprise_id: "e",
   cree_le: "2026-12-01T00:00:00Z",
 });
@@ -31,6 +35,7 @@ const section = (id: string, slug: string, ordre: number): Section => ({
 const OP = section("op", "operationnel", 1);
 const BU = section("bu", "bureau", 2);
 const PR = section("pr", "projets-paralleles", 3);
+const DO = section("do", "dossiers", 4, "dossiers");
 
 const MOI = "moi";
 const SOPHIE = "sophie";
@@ -41,6 +46,7 @@ function contexte(roles: Record<string, Role>, est_admin = false): Contexte {
   return {
     moi: { id: MOI, email: "moi@rayonnage.test", nom: "Moi", est_admin },
     sections: visibles,
+    sectionDossiers: est_admin || roles[DO.id] ? DO : null,
     mesRoles: est_admin ? {} : roles,
     personnes: [
       { id: MOI, nom: "Moi", email: "moi@rayonnage.test" },
@@ -143,5 +149,29 @@ describe("section proposée pour une nouvelle tâche", () => {
 
   it("aucune quand on n'a accès à rien", () => {
     expect(sectionParDefaut(contexte({}), null)).toBeNull();
+  });
+});
+
+describe("dossiers", () => {
+  const pages = (ctx: Contexte) => liensNavigation(ctx).map((l) => l.href);
+
+  it("l'admin et le responsable gèrent, l'employé consulte, les autres ne voient rien", () => {
+    expect(peutGererDossiers(contexte({}, true))).toBe(true);
+    expect(peutGererDossiers(contexte({ [DO.id]: "responsable" }))).toBe(true);
+    expect(peutGererDossiers(contexte({ [DO.id]: "employe" }))).toBe(false);
+    expect(peutGererDossiers(contexte({ [OP.id]: "responsable" }))).toBe(false);
+  });
+
+  it("la page n'est dans le menu que pour ceux qui y ont accès, après les calendriers", () => {
+    expect(pages(contexte({}, true))).toEqual(["/", "/global", "/section/operationnel", "/section/bureau", "/section/projets-paralleles", "/dossiers", "/admin"]);
+    expect(pages(contexte({ [DO.id]: "employe" }))).toEqual(["/", "/dossiers"]);
+    expect(pages(contexte({ [OP.id]: "responsable" }))).toEqual(["/", "/section/operationnel"]);
+  });
+
+  it("n'est jamais proposée pour y ranger une tâche", () => {
+    const ctx = contexte({ [OP.id]: "employe", [DO.id]: "responsable" });
+    expect(sectionsCreables(ctx).map((s) => s.id)).toEqual(["op"]);
+    expect(sectionsEncadrees(contexte({}, true)).map((s) => s.id)).toEqual(["op", "bu", "pr"]);
+    expect(toutesMesSections(ctx).map((s) => s.id)).toEqual(["op", "do"]);
   });
 });

@@ -30,8 +30,8 @@ update e set b = (select id from public.entreprises where nom = 'Entreprise B');
 grant select on e to authenticated, service_role;
 
 select results_eq(
-  $$ select o.slug, o.nom, o.couleur, 1 from public.sections o where o.entreprise_id = (select b from e) order by 1 $$,
-  $$ select o.slug, o.nom, o.couleur, 1 from public.sections o where o.entreprise_id = (select a from e) order by 1 $$,
+  $$ select o.slug, o.nom, o.couleur, o.genre from public.sections o where o.entreprise_id = (select b from e) order by 1 $$,
+  $$ select o.slug, o.nom, o.couleur, o.genre from public.sections o where o.entreprise_id = (select a from e) order by 1 $$,
   'B a les mêmes sections que A, bien à elle'
 );
 select is_empty($$ select 1 from public.taches where entreprise_id = (select b from e) $$, 'Aucune tâche n''est recopiée');
@@ -56,7 +56,7 @@ grant execute on all functions in schema tests to authenticated, anon, service_r
 
 select tests.se_connecter('perdu@rls.test');
 select is(tests.nb(t), 0::bigint, 'Compte sans entreprise : rien dans ' || t)
-from unnest(array['entreprises', 'sections', 'profils', 'acces_sections', 'taches', 'abonnements_push', 'coordonnees']) t;
+from unnest(array['entreprises', 'sections', 'profils', 'acces_sections', 'taches', 'dossiers', 'abonnements_push', 'coordonnees']) t;
 select throws_ok($$ select public.enregistrer_abonnement_push('https://fcm.googleapis.com/x', 'k', 'a') $$, '42501', null, 'Compte sans entreprise : pas de notifications');
 select tests.sortir();
 
@@ -95,7 +95,7 @@ grant execute on all functions in schema tests to authenticated;
 create function tests.verifier_lecture(p_email text, p_mienne uuid) returns setof text language plpgsql as $$
 declare t text; begin
   perform tests.se_connecter(p_email);
-  foreach t in array array['entreprises', 'sections', 'profils', 'acces_sections', 'taches', 'abonnements_push', 'coordonnees'] loop
+  foreach t in array array['entreprises', 'sections', 'profils', 'acces_sections', 'taches', 'dossiers', 'abonnements_push', 'coordonnees'] loop
     return next is(tests.lignes_etrangeres(t, p_mienne), 0::bigint, p_email || ' ne lit rien de l''autre entreprise dans ' || t);
   end loop;
   perform tests.sortir();
@@ -202,7 +202,7 @@ select results_eq($$ select titre, profil_id from public.rappels_a_envoyer() $$,
 -- EN DIRECT : une suppression ne se voit que dans son entreprise
 -- -----------------------------------------------------------------------------
 select ok(pubinsert and pubupdate and not pubdelete, 'Les suppressions ne sont pas diffusées (Supabase ne les filtre pas)') from pg_publication where pubname = 'supabase_realtime';
-select is((select string_agg(tablename::text, ', ' order by tablename) from pg_publication_tables where pubname = 'supabase_realtime'), 'entreprises, taches', 'Seules ces deux tables sont diffusées, et elles ont leur cloison');
+select is((select string_agg(tablename::text, ', ' order by tablename) from pg_publication_tables where pubname = 'supabase_realtime'), 'dossiers, entreprises, taches', 'Seules ces trois tables sont diffusées, et elles ont leur cloison');
 insert into public.taches (section_id, titre, debut, cree_par) select section_b, 'B3 à supprimer', now(), tests.id('resp.b@rls.test') from cible;
 update public.entreprises set derniere_suppression = null;
 select tests.se_connecter('resp.b@rls.test');
@@ -219,7 +219,7 @@ select tests.sortir();
 select is_empty($$ select * from public.rappels_a_envoyer() $$, 'Entreprise désactivée : plus aucun rappel');
 select tests.se_connecter('admin.b@rls.test');
 select is(tests.nb(t), 0::bigint, 'Entreprise désactivée : même son admin ne voit rien dans ' || t)
-from unnest(array['entreprises', 'sections', 'profils', 'acces_sections', 'taches', 'abonnements_push', 'coordonnees']) t;
+from unnest(array['entreprises', 'sections', 'profils', 'acces_sections', 'taches', 'dossiers', 'abonnements_push', 'coordonnees']) t;
 select throws_ok($$ insert into public.taches (section_id, titre, debut) select section_b, 'x', now() from cible $$, '42501', null, 'Entreprise désactivée : rien ne s''ajoute');
 select tests.se_connecter('admin@rls.test');
 select is(tests.nb('taches'), 11::bigint, 'L''entreprise A ne voit aucune différence');

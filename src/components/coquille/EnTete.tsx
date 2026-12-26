@@ -27,7 +27,7 @@ export function EnTete({ actionPrincipale }: { actionPrincipale?: React.ReactNod
         <Logo />
         <NavigationPrincipale />
         <div className="flex items-center gap-3">
-          <div className="hidden md:block">{actionPrincipale}</div>
+          <div className="hidden lg:block">{actionPrincipale}</div>
           <MenuCompte />
         </div>
       </div>
