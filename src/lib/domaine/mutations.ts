@@ -9,7 +9,7 @@ import { SELECTION_DOSSIER, SELECTION_TACHE, type Dossier, type Equipier, type S
  * (RLS + déclencheurs) : un refus remonte ici sous forme de message clair.
  */
 
-type Resultat<T> = { ok: true; valeur: T } | { ok: false; erreur: string };
+export type Resultat<T> = { ok: true; valeur: T } | { ok: false; erreur: string };
 
 const EVENEMENT = "agenda:taches-modifiees";
 
@@ -113,5 +113,18 @@ export async function cocher(dossierId: string, jour: string, equipiers: string[
 
 export async function decocher(dossierId: string, jour: string, equipiers: string[]) {
   const { error } = await supabaseNavigateur().from("jours_travailles").delete().eq("dossier_id", dossierId).eq("jour", jour).in("equipier_id", equipiers);
+  return fait(error);
+}
+
+/** Avant le début du dossier : ces gars font partie de l'équipe prévue. Aucun jour n'est compté. */
+export async function prevoir(dossierId: string, equipiers: string[]) {
+  const { error } = await supabaseNavigateur()
+    .from("dossiers_equipe")
+    .upsert(equipiers.map((equipier_id) => ({ dossier_id: dossierId, equipier_id })), { onConflict: "dossier_id,equipier_id", ignoreDuplicates: true });
+  return fait(error);
+}
+
+export async function nePlusPrevoir(dossierId: string, equipiers: string[]) {
+  const { error } = await supabaseNavigateur().from("dossiers_equipe").delete().eq("dossier_id", dossierId).in("equipier_id", equipiers);
   return fait(error);
 }

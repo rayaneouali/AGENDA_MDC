@@ -1,12 +1,12 @@
 import type { DateTime } from "luxon";
 import { maintenant } from "./dates";
-import { ecartJours, jourDe, versDate, type Dates } from "./dossiers";
-import type { Equipier, JourTravaille } from "./types";
+import { ecartJours, enMemeTemps, etatDossier, jourDe, versDate, type Dates } from "./dossiers";
+import type { Equipier, JourTravaille, MembrePrevu } from "./types";
 
 /**
- * « Nos gars » : cocher chaque jour qui travaille sur un dossier, puis lire le
- * total de chacun. Un jour coché sur deux dossiers ne compte qu'une fois dans
- * le total d'une personne : elle n'a travaillé qu'un jour.
+ * « Nos gars » : prévoir l'équipe d'un dossier, cocher chaque jour qui y
+ * travaille, puis lire le total de chacun. Un gars n'est que sur un dossier à la
+ * fois : la base refuse le deuxième.
  */
 
 /* ------------------------------------------------------------------ */
@@ -49,15 +49,31 @@ export function questionVeille(veille: string, jour: string, ref: DateTime = mai
 }
 
 /**
- * Les gars à montrer pour ce jour : le chef, puis ceux qui ont déjà travaillé
- * sur ce dossier, puis les autres. L'ordre ne dépend pas des cases du jour
+ * Les gars à montrer pour ce jour : le chef, puis ceux qui étaient prévus ou ont
+ * déjà travaillé sur ce dossier, puis les autres. L'ordre ne dépend pas des cases du jour
  * affiché : les lignes ne bougent pas pendant qu'on coche.
  */
-export function garsDuJour(equipiers: Equipier[], joursDuDossier: JourTravaille[], jour: string, chefId: string | null) {
-  const habitues = new Set(joursDuDossier.filter((j) => j.jour !== jour).map((j) => j.equipier_id));
+export function garsDuJour(equipiers: Equipier[], joursDuDossier: JourTravaille[], jour: string, chefId: string | null, prevus: string[] = []) {
+  const habitues = new Set([...prevus, ...joursDuDossier.filter((j) => j.jour !== jour).map((j) => j.equipier_id)]);
   const coches = new Set(joursDuDossier.filter((j) => j.jour === jour).map((j) => j.equipier_id));
   const rang = (e: Equipier) => (e.id === chefId ? 0 : habitues.has(e.id) ? 1 : 2);
   return equipiers.filter((e) => e.actif || coches.has(e.id)).sort((a, b) => rang(a) - rang(b) || parNom(a, b));
+}
+
+type DossierDate = Dates & { id: string };
+
+/** Avant le début : les gars déjà prévus sur un autre dossier à venir aux mêmes dates. On ne peut pas les prévoir deux fois. */
+export function dejaPrevus<T extends DossierDate>(equipes: MembrePrevu[], dossier: DossierDate, dossiers: T[], ref: DateTime = maintenant()) {
+  const autres = new Map(enMemeTemps(dossiers, dossier, dossier.id).filter((d) => etatDossier(d, ref) === "a_venir").map((d) => [d.id, d]));
+  return new Map(equipes.flatMap((m) => (autres.has(m.dossier_id) ? [[m.equipier_id, autres.get(m.dossier_id)!] as const] : [])));
+}
+
+/** Avant le début : les gars dont le dernier jour coché est sur un dossier en cours qui déborde sur celui-ci. À savoir, sans l'interdire. */
+export function encoreAilleurs<T extends DossierDate>(jours: JourTravaille[], dossier: DossierDate, dossiers: T[], ref: DateTime = maintenant()) {
+  const enCours = new Map(enMemeTemps(dossiers, dossier, dossier.id).filter((d) => etatDossier(d, ref) === "en_cours").map((d) => [d.id, d]));
+  const dernier = new Map<string, JourTravaille>();
+  for (const j of jours) if (j.jour >= (dernier.get(j.equipier_id)?.jour ?? "")) dernier.set(j.equipier_id, j);
+  return new Map([...dernier].flatMap(([id, j]) => (enCours.has(j.dossier_id) ? [[id, enCours.get(j.dossier_id)!] as const] : [])));
 }
 
 const parNom = (a: Equipier, b: Equipier) => a.nom.localeCompare(b.nom, "fr");
@@ -68,21 +84,21 @@ const parNom = (a: Equipier, b: Equipier) => a.nom.localeCompare(b.nom, "fr");
 
 export type LigneRecap = {
   equipier: Equipier;
-  /** Jours travaillés, chacun compté une seule fois. */
+  /** Jours travaillés. */
   total: number;
   /** Par dossier, du plus de jours au moins de jours. */
   dossiers: { dossierId: string; jours: number }[];
-  /** Pour chaque jour travaillé, le ou les dossiers. */
-  parJour: Map<string, string[]>;
+  /** Pour chaque jour travaillé, le dossier. */
+  parJour: Map<string, string>;
 };
 
 /** Une ligne par gars, par ordre alphabétique. Quelqu'un sorti de la liste n'apparaît que s'il a travaillé. */
 export function recapituler(equipiers: Equipier[], jours: JourTravaille[]): LigneRecap[] {
-  const lignes = new Map(equipiers.map((equipier) => [equipier.id, { equipier, parJour: new Map<string, string[]>(), parDossier: new Map<string, number>() }]));
+  const lignes = new Map(equipiers.map((equipier) => [equipier.id, { equipier, parJour: new Map<string, string>(), parDossier: new Map<string, number>() }]));
   for (const j of jours) {
     const l = lignes.get(j.equipier_id);
     if (!l) continue;
-    l.parJour.set(j.jour, [...(l.parJour.get(j.jour) ?? []), j.dossier_id]);
+    l.parJour.set(j.jour, j.dossier_id);
     l.parDossier.set(j.dossier_id, (l.parDossier.get(j.dossier_id) ?? 0) + 1);
   }
   return [...lignes.values()]

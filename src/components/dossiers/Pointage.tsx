@@ -2,38 +2,42 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { clsx } from "clsx";
-import { Check, ChevronLeft, ChevronRight, CopyCheck, HardHat, UserRoundPlus } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, CopyCheck, HardHat, Lock, UserRoundPlus, UsersRound } from "lucide-react";
 import { Rubrique } from "@/components/taches/EditeurTache";
 import { useChangementsTaches } from "@/components/taches/useChangementsTaches";
 import { Rotor } from "@/components/ui/Chargement";
 import { jourLong, maintenant } from "@/lib/domaine/dates";
-import { jourDe, versDate } from "@/lib/domaine/dossiers";
+import { jourDe, texteDates, versDate } from "@/lib/domaine/dossiers";
 import { messageErreur } from "@/lib/domaine/erreurs";
-import { choisirChef, cocher, decocher } from "@/lib/domaine/mutations";
-import { garsDuJour, joursACocher, questionVeille, semaineDe, semaineVoisine, texteJours, veilleDe } from "@/lib/domaine/pointage";
-import { joursTravailles, tousLesEquipiers } from "@/lib/domaine/requetes";
-import type { Dossier, Equipier, JourTravaille } from "@/lib/domaine/types";
+import { choisirChef, cocher, decocher, nePlusPrevoir, prevoir, type Resultat } from "@/lib/domaine/mutations";
+import { dejaPrevus, encoreAilleurs, garsDuJour, joursACocher, questionVeille, semaineDe, semaineVoisine, texteJours, veilleDe } from "@/lib/domaine/pointage";
+import { equipesPrevues, joursTravailles, tousLesEquipiers } from "@/lib/domaine/requetes";
+import type { Dossier, Equipier, JourTravaille, MembrePrevu } from "@/lib/domaine/types";
 import { supabaseNavigateur } from "@/lib/supabase/navigateur";
 import { AjoutGars } from "./AjoutGars";
 
-type Donnees = { equipiers: Equipier[]; jours: JourTravaille[] };
+type Donnees = { equipiers: Equipier[]; jours: JourTravaille[]; equipes: MembrePrevu[] };
+
+/** Fait partir une écriture après les précédentes. « Enregistrer » attend la fin de la file. */
+export type EnFile = <T>(ecrire: () => Promise<Resultat<T>>) => Promise<Resultat<T>>;
+
+type Props = { dossier: Dossier; dossiers: Dossier[]; enFile: EnFile; onModifie: (dossier: Dossier) => void };
 
 /**
- * Qui travaille sur ce dossier, jour par jour. Chaque clic est enregistré tout
- * de suite : pas de bouton « Enregistrer » à oublier sur un chantier.
+ * L'équipe du dossier. Avant son début : qui est prévu. Ensuite : qui travaille,
+ * jour par jour. Chaque clic part tout de suite, rien n'est perdu si on ferme.
  */
-export function Pointage({ dossier, dossiers, onModifie }: { dossier: Dossier; dossiers: Dossier[]; onModifie: (dossier: Dossier) => void }) {
+export function Pointage({ dossier, dossiers, enFile, onModifie }: Props) {
   const [auj] = useState(() => maintenant());
   const limites = joursACocher(dossier, auj);
+  const commence = limites !== null;
   const [jourChoisi, setJour] = useState<string | null>(null);
   const [donnees, setDonnees] = useState<Donnees | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   /** Ce que « Les mêmes » vient de cocher, pour pouvoir l'annuler. */
   const [repris, setRepris] = useState<string[]>([]);
 
-  // Les écritures partent l'une après l'autre, dans l'ordre des clics. Une
-  // relecture commencée avant un clic ne doit pas effacer ce clic à l'écran.
-  const file = useRef<Promise<unknown>>(Promise.resolve());
+  // Une relecture commencée avant un clic ne doit pas effacer ce clic à l'écran.
   const enAttente = useRef(0);
   const clics = useRef(0);
 
@@ -42,23 +46,33 @@ export function Pointage({ dossier, dossiers, onModifie }: { dossier: Dossier; d
     const depart = clics.current;
     const supabase = supabaseNavigateur();
     try {
-      const [equipiers, jours] = await Promise.all([tousLesEquipiers(supabase), joursTravailles(supabase, dossier.debut, dossier.fin)]);
-      if (depart === clics.current) setDonnees({ equipiers, jours });
+      // Pas encore commencé : les jours récents disent qui est encore sur un autre dossier.
+      const [equipiers, jours, equipes] = await Promise.all([
+        tousLesEquipiers(supabase),
+        commence ? joursTravailles(supabase, dossier.debut, dossier.fin) : joursTravailles(supabase, versDate(auj.minus({ days: 14 })), versDate(auj)),
+        equipesPrevues(supabase, dossier.debut),
+      ]);
+      if (depart === clics.current) setDonnees({ equipiers, jours, equipes });
     } catch (e) {
       setErreur(messageErreur(e));
     }
-  }, [dossier.debut, dossier.fin]);
+  }, [dossier.debut, dossier.fin, commence, auj]);
 
   useEffect(() => {
     // La lecture se termine plus tard : rien ne change pendant l'effet lui-même.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void charger();
   }, [charger]);
-  useChangementsTaches(charger, "jours_travailles", "dossiers");
+  useChangementsTaches(charger, "jours_travailles", "dossiers_equipe", "dossiers");
 
   const jour = !limites ? null : jourChoisi && jourChoisi >= limites.debut && jourChoisi <= limites.fin ? jourChoisi : limites.fin;
   const ici = useMemo(() => (donnees?.jours ?? []).filter((j) => j.dossier_id === dossier.id), [donnees, dossier.id]);
-  const gars = useMemo(() => (donnees && jour ? garsDuJour(donnees.equipiers, ici, jour, dossier.chef_id) : []), [donnees, ici, jour, dossier.chef_id]);
+  const prevus = useMemo(() => (donnees?.equipes ?? []).filter((m) => m.dossier_id === dossier.id).map((m) => m.equipier_id), [donnees, dossier.id]);
+  const gars = useMemo(() => {
+    if (!donnees) return [];
+    if (jour) return garsDuJour(donnees.equipiers, ici, jour, dossier.chef_id, prevus);
+    return garsDuJour(donnees.equipiers, prevus.map((equipier_id) => ({ dossier_id: dossier.id, equipier_id, jour: "" })), "", dossier.chef_id);
+  }, [donnees, ici, jour, dossier.id, dossier.chef_id, prevus]);
 
   if (!donnees) {
     return erreur ? (
@@ -71,10 +85,10 @@ export function Pointage({ dossier, dossiers, onModifie }: { dossier: Dossier; d
   }
 
   const chef = (
-    <ChoixChef dossier={dossier} equipiers={donnees.equipiers} onModifie={onModifie} setErreur={setErreur} />
+    <ChoixChef dossier={dossier} equipiers={donnees.equipiers} enFile={enFile} onModifie={onModifie} setErreur={setErreur} />
   );
 
-  if (!donnees.equipiers.some((e) => e.actif) && !ici.length) {
+  if (!gars.length) {
     return (
       <Rubrique libelle="Vos gars" icone={<UserRoundPlus className="size-3.5" />}>
         <p className="mb-3 text-brume">Commencez par noter vos gars, une seule fois. Ils seront proposés dans tous les dossiers.</p>
@@ -83,14 +97,64 @@ export function Pointage({ dossier, dossiers, onModifie }: { dossier: Dossier; d
     );
   }
 
+  const nouveau = (
+    <Rubrique libelle="Un nouveau gars ?" icone={<UserRoundPlus className="size-3.5" />}>
+      <AjoutGars equipiers={donnees.equipiers} ajoute={charger} />
+    </Rubrique>
+  );
+
+  /** Le résultat se voit tout de suite ; la relecture qui suit remet l'écran d'accord avec la base. */
+  async function ecrire(apercu: (d: Donnees) => Donnees, envoi: () => Promise<Resultat<null>>) {
+    clics.current++;
+    enAttente.current++;
+    setErreur(null);
+    setDonnees((d) => d && apercu(d));
+    const r = await enFile(envoi);
+    enAttente.current--;
+    if (!r.ok) setErreur(r.erreur);
+    void charger();
+  }
+
+  function changerPrevu(id: string, present: boolean) {
+    void ecrire(
+      (d) => {
+        const autres = d.equipes.filter((m) => m.dossier_id !== dossier.id || m.equipier_id !== id);
+        return { ...d, equipes: present ? [...autres, { dossier_id: dossier.id, equipier_id: id }] : autres };
+      },
+      () => (present ? prevoir : nePlusPrevoir)(dossier.id, [id]),
+    );
+  }
+
   if (!limites || !jour) {
+    const pris = dejaPrevus(donnees.equipes, dossier, dossiers, auj);
+    const encore = encoreAilleurs(donnees.jours, dossier, dossiers, auj);
     return (
       <>
         {erreur && <Erreur texte={erreur} />}
         {chef}
-        <Rubrique libelle="Qui est là ?">
-          <p className="text-sm text-cendre">Le dossier commence le {jourDe(dossier.debut).toFormat("d LLLL")}. Vous cocherez les gars à partir de ce jour.</p>
+        <Rubrique libelle={`Équipe prévue${prevus.length ? ` (${prevus.length})` : ""}`} icone={<UsersRound className="size-3.5" />}>
+          <ul aria-label="Équipe prévue" className="space-y-1.5">
+            {gars.map((g) => {
+              const present = prevus.includes(g.id);
+              const autre = pris.get(g.id);
+              const enCours = encore.get(g.id);
+              return (
+                <LigneGars
+                  key={g.id}
+                  nom={g.nom}
+                  chef={g.id === dossier.chef_id}
+                  coche={present}
+                  couleur={dossier.couleur}
+                  bloque={!present && autre ? `Déjà prévu sur ${autre.nom}, ${texteDates(autre)}` : undefined}
+                  note={enCours && `En ce moment sur ${enCours.nom}, jusqu'au ${jourDe(enCours.fin).toFormat("d LLLL")}`}
+                  changer={() => changerPrevu(g.id, !present)}
+                />
+              );
+            })}
+          </ul>
+          <p className="mt-2.5 text-xs text-cendre">Aucun jour n&apos;est compté avant le {jourDe(dossier.debut).toFormat("d LLLL")}. Ce jour-là, un seul clic cochera toute l&apos;équipe.</p>
         </Rubrique>
+        {nouveau}
       </>
     );
   }
@@ -105,25 +169,19 @@ export function Pointage({ dossier, dossiers, onModifie }: { dossier: Dossier; d
 
   // « Les mêmes » : seulement tant que personne n'est coché, sans ceux qui sont déjà ailleurs ce jour-là.
   const veille = presents.size ? null : veilleDe(ici, jour);
-  const memes = veille ? gars.filter((g) => g.actif && veille.equipiers.includes(g.id) && !ailleurs.has(g.id)) : [];
+  // Le premier jour, on propose l'équipe prévue.
+  const proposes = presents.size ? [] : (veille?.equipiers ?? prevus);
+  const memes = gars.filter((g) => g.actif && proposes.includes(g.id) && !ailleurs.has(g.id));
 
-  async function changer(ids: string[], present: boolean) {
+  function changer(ids: string[], present: boolean) {
     const ceJour = jour!;
-    clics.current++;
-    enAttente.current++;
-    setErreur(null);
-    // Le résultat se voit tout de suite ; la relecture qui suit remet l'écran d'accord avec la base.
-    setDonnees((d) => {
-      if (!d) return d;
-      const autres = d.jours.filter((j) => j.dossier_id !== dossier.id || j.jour !== ceJour || !ids.includes(j.equipier_id));
-      return { ...d, jours: present ? [...autres, ...ids.map((equipier_id) => ({ dossier_id: dossier.id, equipier_id, jour: ceJour }))] : autres };
-    });
-    const ecriture = file.current.then(() => (present ? cocher : decocher)(dossier.id, ceJour, ids));
-    file.current = ecriture.catch(() => undefined);
-    const r = await ecriture.catch((e: unknown) => ({ ok: false as const, erreur: messageErreur(e) }));
-    enAttente.current--;
-    if (!r.ok) setErreur(r.erreur);
-    void charger();
+    void ecrire(
+      (d) => {
+        const autres = d.jours.filter((j) => j.dossier_id !== dossier.id || j.jour !== ceJour || !ids.includes(j.equipier_id));
+        return { ...d, jours: present ? [...autres, ...ids.map((equipier_id) => ({ dossier_id: dossier.id, equipier_id, jour: ceJour }))] : autres };
+      },
+      () => (present ? cocher : decocher)(dossier.id, ceJour, ids),
+    );
   }
 
   function aller(nouveau: string) {
@@ -162,13 +220,13 @@ export function Pointage({ dossier, dossiers, onModifie }: { dossier: Dossier; d
           onClick={() => {
             const ids = memes.map((g) => g.id);
             setRepris(ids);
-            void changer(ids, true);
+            changer(ids, true);
           }}
           className="mt-4 flex w-full items-center gap-3.5 rounded-[18px] bg-white px-4 py-3.5 text-left text-black transition active:scale-[0.985]"
         >
           <CopyCheck className="size-5 shrink-0" />
           <span className="min-w-0 flex-1">
-            <span className="block font-medium">{questionVeille(veille!.jour, jour, auj)}</span>
+            <span className="block font-medium">{veille ? questionVeille(veille.jour, jour, auj) : "L'équipe prévue ?"}</span>
             <span className="block truncate text-sm text-black/60">{memes.map((g) => g.nom).join(", ")}</span>
           </span>
         </button>
@@ -180,7 +238,7 @@ export function Pointage({ dossier, dossiers, onModifie }: { dossier: Dossier; d
             type="button"
             onClick={() => {
               setRepris([]);
-              void changer(repris, false);
+              changer(repris, false);
             }}
             className="bouton-fantome min-h-10 shrink-0"
           >
@@ -194,51 +252,85 @@ export function Pointage({ dossier, dossiers, onModifie }: { dossier: Dossier; d
           const present = presents.has(g.id);
           const autre = ailleurs.get(g.id);
           return (
-            <li key={g.id}>
-              <button
-                type="button"
-                role="checkbox"
-                aria-checked={present}
-                onClick={() => {
-                  setRepris([]);
-                  void changer([g.id], !present);
-                }}
-                className={clsx(
-                  "flex min-h-14 w-full items-center gap-3.5 rounded-[16px] border px-3.5 py-2 text-left transition-[background-color,border-color,scale] duration-200 active:scale-[0.985]",
-                  present ? "border-white/20 bg-white/[0.08]" : "border-white/[0.07] bg-white/[0.02] hover:border-white/20",
-                )}
-              >
-                <span
-                  className={clsx("flex size-7 shrink-0 items-center justify-center rounded-[9px] border transition-colors duration-200", present ? "border-transparent" : "border-white/25")}
-                  style={present ? { background: dossier.couleur } : undefined}
-                >
-                  {present && <Check className="size-4 text-black" strokeWidth={3.2} />}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className={clsx("flex items-center gap-2", present ? "text-white" : "text-brume")}>
-                    <span className="truncate">{g.nom}</span>
-                    {g.id === dossier.chef_id && <span className="shrink-0 rounded-full border border-white/15 px-2 py-0.5 text-[0.68rem] text-cendre">Chef</span>}
-                  </span>
-                  {autre && <span className="block text-xs leading-snug text-safran">{present ? `Aussi sur ${autre} : compte pour un seul jour` : `Déjà sur ${autre} ce jour-là`}</span>}
-                </span>
-                {(totaux.get(g.id) ?? 0) > 0 && (
-                  <span aria-label={`${texteJours(totaux.get(g.id)!)} sur ce dossier`} className="shrink-0 text-sm tabular-nums text-cendre">
-                    {totaux.get(g.id)} j
-                  </span>
-                )}
-              </button>
-            </li>
+            <LigneGars
+              key={g.id}
+              nom={g.nom}
+              chef={g.id === dossier.chef_id}
+              coche={present}
+              couleur={dossier.couleur}
+              bloque={!present && autre ? `Déjà sur ${autre} ce jour-là` : undefined}
+              jours={totaux.get(g.id)}
+              changer={() => {
+                setRepris([]);
+                changer([g.id], !present);
+              }}
+            />
           );
         })}
       </ul>
-      <p className="mt-2.5 text-xs text-cendre">Enregistré à chaque clic. À droite : ses jours sur ce dossier.</p>
+      <p className="mt-2.5 text-xs text-cendre">À droite : ses jours sur ce dossier.</p>
 
       {chef}
-
-      <Rubrique libelle="Un nouveau gars ?" icone={<UserRoundPlus className="size-3.5" />}>
-        <AjoutGars equipiers={donnees.equipiers} ajoute={charger} />
-      </Rubrique>
+      {nouveau}
     </>
+  );
+}
+
+/** Un gars à cocher. Déjà pris ailleurs, il reste affiché, sans pouvoir être coché : on voit où il est. */
+function LigneGars({
+  nom,
+  chef,
+  coche,
+  couleur,
+  bloque,
+  note,
+  jours = 0,
+  changer,
+}: {
+  nom: string;
+  chef: boolean;
+  coche: boolean;
+  couleur: string;
+  bloque?: string;
+  note?: string;
+  jours?: number;
+  changer: () => void;
+}) {
+  return (
+    <li>
+      <button
+        type="button"
+        role="checkbox"
+        aria-checked={coche}
+        disabled={!!bloque}
+        onClick={changer}
+        className={clsx(
+          "flex min-h-14 w-full items-center gap-3.5 rounded-[16px] border px-3.5 py-2 text-left transition-[background-color,border-color,scale] duration-200",
+          bloque ? "cursor-not-allowed border-dashed border-white/[0.07]" : "active:scale-[0.985]",
+          coche ? "border-white/20 bg-white/[0.08]" : !bloque && "border-white/[0.07] bg-white/[0.02] hover:border-white/20",
+        )}
+      >
+        <span
+          className={clsx("flex size-7 shrink-0 items-center justify-center rounded-[9px] border transition-colors duration-200", coche ? "border-transparent" : bloque ? "border-white/10 text-cendre" : "border-white/25")}
+          style={coche ? { background: couleur } : undefined}
+        >
+          {coche && <Check className="size-4 text-black" strokeWidth={3.2} />}
+          {bloque && <Lock className="size-3.5" />}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className={clsx("flex items-center gap-2", coche ? "text-white" : bloque ? "text-cendre" : "text-brume")}>
+            <span className="truncate">{nom}</span>
+            {chef && <span className="shrink-0 rounded-full border border-white/15 px-2 py-0.5 text-[0.68rem] text-cendre">Chef</span>}
+          </span>
+          {(bloque || note) && <span className={clsx("block text-xs leading-snug", bloque ? "text-safran" : "text-cendre")}>{bloque ?? note}</span>}
+        </span>
+        {jours > 0 && (
+          <span aria-label={`${texteJours(jours)} sur ce dossier`} className="shrink-0 text-sm tabular-nums text-cendre">
+            {jours} j
+          </span>
+        )}
+      </button>
+    </li>
   );
 }
 
@@ -307,11 +399,13 @@ function Semaine({
 function ChoixChef({
   dossier,
   equipiers,
+  enFile,
   onModifie,
   setErreur,
 }: {
   dossier: Dossier;
   equipiers: Equipier[];
+  enFile: EnFile;
   onModifie: (dossier: Dossier) => void;
   setErreur: (erreur: string | null) => void;
 }) {
@@ -319,7 +413,7 @@ function ChoixChef({
     const avant = dossier;
     setErreur(null);
     onModifie({ ...dossier, chef_id: id, chef: equipiers.find((e) => e.id === id) ?? null });
-    const r = await choisirChef(dossier.id, id);
+    const r = await enFile(() => choisirChef(dossier.id, id));
     onModifie(r.ok ? r.valeur : avant);
     if (!r.ok) setErreur(r.erreur);
   }

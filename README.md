@@ -17,7 +17,7 @@ Une nouvelle section s'ajoute avec **une seule ligne en base**.
 - **Calendrier Global** : les 3 sections ensemble, chacune dans sa couleur, avec une légende qui sert de filtre (un clic masque ou affiche une section). Il ne montre que ce que la personne a le droit de voir. Il n'apparaît que pour ceux qui voient au moins 2 sections.
 - **Tâches** : titre et heure obligatoires ; fin, véhicule, client, adresse (avec lien itinéraire), statut, badge **URGENT** et personne assignée en option.
 - **Dossiers** : une frise qui montre quel dossier commence quand, et jusqu'à quand. Une ligne par dossier, donc plusieurs dossiers aux mêmes dates se lisent l'un sous l'autre. Vues Mois, 3 mois et Année, trait « aujourd'hui », part déjà écoulée plus vive. À la souris, on déplace une barre ou on tire un bord (avec « Annuler »). Les dates sont des jours entiers, dernier jour compris. On travaille du lundi au vendredi : les durées proposées (« 1 semaine », « 2 semaines », « 1 mois », « 3 mois ») s'arrêtent toujours un vendredi. L'accès se donne dans « Équipe » comme pour les autres sections : un **employé consulte**, un **responsable crée, modifie et supprime**, sans accès la page n'existe pas.
-- **Nos gars** (dans Dossiers, pour l'admin et les responsables) : la liste des gars, notée **une seule fois** (plusieurs noms d'un coup, sans compte à créer). Ensuite, dans chaque dossier, onglet **« Qui est là ? »** : on coche qui travaille ce jour-là, ou on touche **« Les mêmes qu'hier ? »** (le dernier jour pointé : vendredi pour un lundi) et on décoche les absents. Chaque clic est enregistré. Le **chef d'équipe** du dossier se choisit dans la même liste. La page « Nos gars » donne le **total de jours de chacun**, par mois ou par année, et sur quels dossiers. Une case = une journée ; un jour coché sur deux dossiers est signalé et compte pour un seul jour dans le total.
+- **Nos gars** (dans Dossiers, pour l'admin et les responsables) : la liste des gars, notée **une seule fois** (plusieurs noms d'un coup, sans compte à créer). Ensuite, dans chaque dossier, onglet **« Qui est là ? »** : on coche qui travaille ce jour-là, ou on touche **« Les mêmes qu'hier ? »** (le dernier jour pointé : vendredi pour un lundi) et on décoche les absents. **Avant le début du chantier**, le même onglet s'appelle **« L'équipe »** : on y choisit l'équipe prévue, sans compter aucun jour ; le premier jour, **« L'équipe prévue ? »** la coche en un clic. **Un gars n'est que sur un dossier à la fois** : déjà coché ce jour-là, ou déjà prévu aux mêmes dates, il est bloqué ailleurs et on voit sur quel dossier il est. Chaque clic est enregistré tout de suite, et le bouton « Enregistrer » est le même dans les deux onglets. Le **chef d'équipe** du dossier se choisit dans la même liste. La page « Nos gars » donne le **total de jours de chacun**, par mois ou par année, et sur quels dossiers. Une case = une journée.
 - **Observations** : une grande case de texte libre sur chaque tâche, dans toutes les sections.
 - **Section Opérationnel** : une case « chef d'équipe » en plus sur chaque tâche.
 - **Rappels** des tâches urgentes : 24 h puis 1 h avant le début, à la personne assignée (sinon aux responsables de la section). D'abord par **notification** (gratuite : bouton « Activer les notifications » dans « Mon profil »), et par **SMS** seulement en secours. Chacun saisit son portable dans « Mon profil » et peut couper les SMS ; l'admin peut saisir les numéros dans Équipe. Même compte OVH que TEAMLINK (voir PASSATION.md, section 11).
@@ -178,7 +178,7 @@ npm run db:stop
 
 Supabase doit être démarré pour les tests de la base.
 
-**Tests des règles d'accès (RLS)** : 463 tests pgTAP, exécutés dans Postgres avec les vrais comptes et les vraies règles.
+**Tests des règles d'accès (RLS)** : 504 tests pgTAP, exécutés dans Postgres avec les vrais comptes et les vraies règles.
 
 ```bash
 npm run db:test
@@ -191,7 +191,7 @@ Ils vérifient notamment :
 - un responsable voit **toute sa section**, mais **rien** des autres ;
 - la requête du calendrier **Global** ne renvoie à chacun que ses sections et ses tâches, avec la bonne couleur pour la légende ;
 - **Dossiers** : sans accès, on ne lit rien ; un employé lit mais ne peut ni créer, ni modifier, ni supprimer ; aucune tâche ne peut être rangée dans Dossiers, ni un dossier dans un calendrier ; le dernier jour n'est jamais avant le premier ; un dossier ne passe pas d'une entreprise à l'autre ;
-- **Nos gars** : seuls l'admin et le responsable des dossiers voient la liste et les jours ; un employé ne voit que le nom des chefs ; un jour coché est dans les dates du dossier et jamais à venir ; raccourcir un dossier sur des jours cochés est refusé ; aucun gars ni aucun jour ne passe d'une entreprise à l'autre ;
+- **Nos gars** : seuls l'admin et le responsable des dossiers voient la liste et les jours ; un employé ne voit que le nom des chefs ; un jour coché est dans les dates du dossier et jamais à venir ; raccourcir un dossier sur des jours cochés est refusé ; un gars n'est coché que sur un dossier par jour, et prévu que sur un dossier à venir aux mêmes dates (même si deux personnes cliquent en même temps) ; aucun gars ni aucun jour ne passe d'une entreprise à l'autre ;
 - **seul l'admin** accède aux fonctions admin : gérer les accès, voir toute l'équipe ;
 - un employé ne peut **ni changer son rôle, ni s'ajouter à une section**, ni se déclarer admin ;
 - un employé ne modifie que le statut d'une tâche qu'on lui a assignée, et ne supprime rien ;
@@ -432,7 +432,8 @@ supabase/
     …_sections_initiales.sql     les 3 sections et leurs couleurs
     …_dossiers.sql               section « Dossiers » : table dossiers et ses règles
     …_jours_travailles.sql       « Nos gars » : la liste, le chef d'équipe d'un dossier, les jours travaillés
-  tests/                      les 463 tests pgTAP des règles d'accès
+    …_equipes_prevues.sql        L'équipe prévue avant le chantier ; un gars, un seul dossier à la fois
+  tests/                      les 504 tests pgTAP des règles d'accès
   seed.sql                    les données de démonstration (local uniquement)
   templates/                  les emails en français
 scripts/creer-admin.mjs       création du premier admin

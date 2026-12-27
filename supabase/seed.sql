@@ -235,13 +235,19 @@ join public.equipiers g on g.nom = x.gars;
 
 update public.dossiers d set chef_id = x.equipier_id from equipes_demo x where x.dossier_id = d.id and x.chef;
 
--- Karim finit Givors le jour où il commence Corbas ; Yanis alterne d'une semaine à l'autre.
+-- Karim passe de Givors à Corbas ; Yanis alterne d'une semaine à l'autre.
 insert into public.jours_travailles (dossier_id, equipier_id, jour)
 select x.dossier_id, x.equipier_id, j::date
 from equipes_demo x
 cross join lateral generate_series(x.debut, least(x.fin, (now() at time zone 'Europe/Paris')::date - 1), interval '1 day') j
 where extract(isodow from j) < 6
   and (extract(doy from j)::int + ascii(x.gars)) % 9 <> 0
-  and not (x.gars = 'Karim Benali' and x.dossier like 'Démontage%' and j > (now() at time zone 'Europe/Paris')::date - 33)
-  and not (x.gars = 'Yanis Morel' and (extract(week from j)::int % 2 = 0) = (x.dossier like 'Entrepôt%'));
+  and not (x.gars = 'Yanis Morel' and (extract(week from j)::int % 2 = 0) = (x.dossier like 'Entrepôt%'))
+order by x.debut desc
+on conflict do nothing;
 drop table equipes_demo;
+
+-- Une équipe déjà prévue sur un dossier qui n'a pas commencé.
+insert into public.dossiers_equipe (dossier_id, equipier_id)
+select d.id, g.id from public.dossiers d, public.equipiers g where d.nom = 'Cantilever extérieur' and g.nom in ('Ali Haddad', 'Yanis Morel');
+update public.dossiers set chef_id = (select id from public.equipiers where nom = 'Ali Haddad') where nom = 'Cantilever extérieur';

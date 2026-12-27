@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { supabaseNavigateur } from "@/lib/supabase/navigateur";
 import { ecouterChangements } from "@/lib/domaine/mutations";
 
-type TableSuivie = "taches" | "dossiers" | "jours_travailles";
+type TableSuivie = "taches" | "dossiers" | "dossiers_equipe" | "jours_travailles";
 
 /**
  * Appelle `rappel` dès qu'une tâche change (ou, si on les nomme, un dossier, un jour travaillé) :

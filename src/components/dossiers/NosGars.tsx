@@ -209,14 +209,14 @@ function BandeMois({ ligne, debut, dossiers, auj }: { ligne: LigneRecap; debut: 
     <div role="img" aria-label={`${ligne.equipier.nom} : ${texteJours(ligne.total)} en ${debut.toFormat("LLLL")}`} className={CASES} style={colonnes(jours.length)}>
       {jours.map((j) => {
         const date = versDate(j);
-        const ids = ligne.parJour.get(date);
-        const couleurs = ids?.map((id) => dossiers.get(id)?.couleur ?? GRIS);
+        const id = ligne.parJour.get(date);
+        const dossier = id ? dossiers.get(id) : undefined;
         return (
           <span
             key={date}
-            title={ids ? `${jourLong(j)} : ${ids.map((id) => dossiers.get(id)?.nom ?? "Dossier").join(" + ")}` : undefined}
-            className={clsx("h-6 rounded-[3px] md:h-7 md:rounded-[7px]", !ids && (date > auj ? "bg-white/[0.015]" : j.weekday > 5 ? "bg-white/[0.025]" : "bg-white/[0.07]"))}
-            style={couleurs && { background: couleurs.length > 1 ? `linear-gradient(135deg, ${couleurs[0]} 50%, ${couleurs[1]} 50%)` : couleurs[0] }}
+            title={id && `${jourLong(j)} : ${dossier?.nom ?? "Dossier"}`}
+            className={clsx("h-6 rounded-[3px] md:h-7 md:rounded-[7px]", !id && (date > auj ? "bg-white/[0.015]" : j.weekday > 5 ? "bg-white/[0.025]" : "bg-white/[0.07]"))}
+            style={id ? { background: dossier?.couleur ?? GRIS } : undefined}
           />
         );
       })}
@@ -251,7 +251,6 @@ function BandeAnnee({ ligne, debut, ouvrir }: { ligne: LigneRecap; debut: DateTi
 /** « Entrepôt de Corbas 9 j » : un clic ouvre le dossier, pour corriger. */
 function ParDossier({ ligne, dossiers }: { ligne: LigneRecap; dossiers: Map<string, Dossier> }) {
   if (!ligne.dossiers.length) return null;
-  const double = ligne.dossiers.reduce((t, d) => t + d.jours, 0) - ligne.total;
   return (
     <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.82rem]">
       {ligne.dossiers.map(({ dossierId, jours }) => {
@@ -264,7 +263,6 @@ function ParDossier({ ligne, dossiers }: { ligne: LigneRecap; dossiers: Map<stri
           </Link>
         );
       })}
-      {double > 0 && <span className="text-xs text-cendre">{texteJours(double)} sur deux dossiers, compté{double > 1 ? "s" : ""} une seule fois</span>}
     </div>
   );
 }

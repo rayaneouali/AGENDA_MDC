@@ -11,12 +11,12 @@ import { maintenant, relatif, versParis } from "@/lib/domaine/dates";
 import { COULEURS_DOSSIER, couleurProposee, DUREES, dureeJours, echeance, enMemeTemps, etatDossier, finApres, garderLaDuree, jourDe, joursDeTravail, texteDates, versDate, type Dates } from "@/lib/domaine/dossiers";
 import { messageErreur } from "@/lib/domaine/erreurs";
 import { nomAffiche } from "@/lib/domaine/libelles";
-import { creerDossier, modifierDossier, supprimerDossier } from "@/lib/domaine/mutations";
+import { creerDossier, modifierDossier, supprimerDossier, type Resultat } from "@/lib/domaine/mutations";
 import { nombreDeJours } from "@/lib/domaine/requetes";
 import { texteJours } from "@/lib/domaine/pointage";
 import { supabaseNavigateur } from "@/lib/supabase/navigateur";
 import type { Dossier, Section } from "@/lib/domaine/types";
-import { Pointage } from "./Pointage";
+import { Pointage, type EnFile } from "./Pointage";
 
 type Props = {
   section: Section;
@@ -28,17 +28,26 @@ type Props = {
   fermer: () => void;
 };
 
-const ONGLETS = [
-  { id: "gars", libelle: "Qui est là ?" },
-  { id: "infos", libelle: "Infos du dossier" },
-] as const;
-
 export function PanneauDossier({ fermer, dossier: ouvert, ...props }: Props) {
   // Un dossier qu'on vient de créer reste ouvert, pour choisir tout de suite le chef et cocher les gars.
   const [dossier, setDossier] = useState(ouvert);
-  const [onglet, setOnglet] = useState<(typeof ONGLETS)[number]["id"]>("gars");
+  const [onglet, setOnglet] = useState<"gars" | "infos">("gars");
   const idOnglets = useId();
   const { section, dossiers, gerer } = props;
+
+  // Les clics sur l'équipe partent l'un après l'autre, dans l'ordre. « Enregistrer » attend le dernier ;
+  // false = l'un d'eux a été refusé entre-temps.
+  const file = useRef<Promise<boolean>>(Promise.resolve(true));
+  const enFile: EnFile = <T,>(ecrire: () => Promise<Resultat<T>>) => {
+    const avant = file.current;
+    const ecriture = avant.then(ecrire).catch((e: unknown): Resultat<T> => ({ ok: false, erreur: messageErreur(e) }));
+    const suite = Promise.all([avant, ecriture]).then(([ok, r]) => ok && r.ok);
+    file.current = suite;
+    void suite.then(() => {
+      if (file.current === suite) file.current = Promise.resolve(true);
+    });
+    return ecriture;
+  };
 
   return (
     <Panneau fermer={fermer} focusPanneau={ouvert !== null}>
@@ -66,7 +75,10 @@ export function PanneauDossier({ fermer, dossier: ouvert, ...props }: Props) {
                 {texteDates(dossier)} · {echeance(dossier)}
               </p>
               <div role="tablist" aria-label="Dossier" className="mt-4 flex rounded-full border border-white/[0.07] bg-white/[0.03] p-1">
-                {ONGLETS.map((o) => (
+                {[
+                  { id: "gars" as const, libelle: etatDossier(dossier) === "a_venir" ? "L'équipe" : "Qui est là ?" },
+                  { id: "infos" as const, libelle: "Infos du dossier" },
+                ].map((o) => (
                   <button
                     key={o.id}
                     type="button"
@@ -85,23 +97,30 @@ export function PanneauDossier({ fermer, dossier: ouvert, ...props }: Props) {
                 ))}
               </div>
             </div>
-            {/* Les deux restent montés : une saisie en cours n'est pas perdue quand on change d'onglet. */}
-            <div
-              role="tabpanel"
-              id={`${idOnglets}-gars-contenu`}
-              aria-labelledby={`${idOnglets}-gars`}
-              className={clsx("min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-10 md:px-8", onglet !== "gars" && "hidden")}
-            >
-              <Pointage dossier={dossier} dossiers={dossiers} onModifie={setDossier} />
-            </div>
-            <div
-              role="tabpanel"
-              id={`${idOnglets}-infos-contenu`}
-              aria-labelledby={`${idOnglets}-infos`}
-              className={clsx("min-h-0 flex-1 flex-col", onglet === "infos" ? "flex" : "hidden")}
-            >
-              <Formulaire section={section} dossiers={dossiers} dossier={dossier} fermer={demanderFermeture} marquerSale={marquerSale} />
-            </div>
+            {/* Les deux onglets restent montés : une saisie en cours n'est pas perdue quand on change d'onglet. */}
+            <Formulaire
+              section={section}
+              dossiers={dossiers}
+              dossier={dossier}
+              fermer={demanderFermeture}
+              marquerSale={marquerSale}
+              cadre={{ role: "tabpanel", id: `${idOnglets}-infos-contenu`, "aria-labelledby": `${idOnglets}-infos` }}
+              equipe={{
+                affichee: onglet === "gars",
+                clicsTermines: () => file.current,
+                montrerInfos: () => setOnglet("infos"),
+                contenu: (
+                  <div
+                    role="tabpanel"
+                    id={`${idOnglets}-gars-contenu`}
+                    aria-labelledby={`${idOnglets}-gars`}
+                    className={clsx("min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-8 md:px-8", onglet !== "gars" && "hidden")}
+                  >
+                    <Pointage dossier={dossier} dossiers={dossiers} enFile={enFile} onModifie={setDossier} />
+                  </div>
+                ),
+              }}
+            />
           </>
         )
       }
@@ -125,7 +144,17 @@ function Formulaire({
   fermer,
   marquerSale,
   onCree,
-}: Omit<Props, "gerer" | "fermer"> & { fermer: (forcer?: boolean) => void; marquerSale: (sale: boolean) => void; onCree?: (dossier: Dossier) => void }) {
+  cadre,
+  equipe,
+}: Omit<Props, "gerer" | "fermer"> & {
+  fermer: (forcer?: boolean) => void;
+  marquerSale: (sale: boolean) => void;
+  onCree?: (dossier: Dossier) => void;
+  cadre?: React.ComponentProps<"div">;
+  /** L'autre onglet : « Enregistrer » est commun aux deux, on valide depuis celui où on se trouve. */
+  equipe?: { affichee: boolean; clicsTermines: () => Promise<boolean>; montrerInfos: () => void; contenu: React.ReactNode };
+}) {
+  const idForm = useId();
   const { notifier } = useNotifications();
   const [initiales] = useState(() => valeursInitiales(dossier, dossiers));
   const [v, setV] = useState(initiales);
@@ -161,22 +190,37 @@ function Formulaire({
     e?.preventDefault();
     if (envoi) return;
     const nom = v.nom.trim();
-    if (!nom) {
-      setErreur("Donnez un nom au dossier.");
-      refNom.current?.focus();
+    const manque = !nom
+      ? "Donnez un nom au dossier."
+      : !datesValides
+        ? "Indiquez le premier et le dernier jour."
+        : !dansLOrdre
+          ? "Le dernier jour doit être après le premier."
+          : null;
+    if (manque) {
+      setErreur(manque);
+      equipe?.montrerInfos();
+      if (!nom) refNom.current?.focus();
       return;
     }
-    if (!datesValides) return setErreur("Indiquez le premier et le dernier jour.");
-    if (!dansLOrdre) return setErreur("Le dernier jour doit être après le premier.");
 
     const saisie = { nom, client: v.client.trim() || null, debut: v.debut, fin: v.fin, couleur: v.couleur, observations: v.observations.trim() || null };
+    setErreur(null);
     setEnvoi(true);
+    if (equipe && !(await equipe.clicsTermines())) {
+      setEnvoi(false);
+      return setErreur("Un choix de l'équipe n'a pas été enregistré. Vérifiez les cases cochées.");
+    }
+    if (!creation && JSON.stringify(v) === JSON.stringify(initiales)) {
+      notifier("Dossier enregistré.");
+      return fermer(true);
+    }
     const r = creation ? await creerDossier(section.id, saisie) : await modifierDossier(dossier.id, saisie);
     setEnvoi(false);
     if (!r.ok) return setErreur(r.erreur);
     marquerSale(false);
     if (onCree) return onCree(r.valeur);
-    notifier("Modifications enregistrées.");
+    notifier("Dossier enregistré.");
     fermer(true);
   }
 
@@ -200,136 +244,139 @@ function Formulaire({
   }
 
   return (
-    <form
-      onSubmit={enregistrer}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) enregistrer();
-      }}
-      className="flex min-h-0 flex-1 flex-col"
-      noValidate
-    >
+    <>
       {creation && <EnTetePanneau surtitre="Nouveau dossier" teinte={v.couleur} fermer={() => fermer()} />}
+      {equipe?.contenu}
 
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-8 md:px-8">
-        <label className="sr-only" htmlFor="nom-dossier">
-          Nom du dossier
-        </label>
-        <textarea
-          id="nom-dossier"
-          ref={refNom}
-          rows={1}
-          value={v.nom}
-          maxLength={160}
-          onChange={(e) => maj({ nom: e.target.value.replace(/\n/g, " ") })}
+      <div {...cadre} className={clsx("min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-8 md:px-8", equipe?.affichee && "hidden")}>
+        <form
+          id={idForm}
+          onSubmit={enregistrer}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.metaKey && !e.ctrlKey) e.preventDefault();
+            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) enregistrer();
           }}
-          placeholder="Nom du dossier"
-          className="field-sizing-content mt-1 w-full resize-none bg-transparent text-[clamp(1.75rem,4.2vw,2.4rem)] font-light leading-[1.1] tracking-[-0.02em] text-white placeholder:text-[#4a4a52] focus:outline-none"
-        />
-
-        <Rubrique libelle="Du premier au dernier jour" icone={<CalendarRange className="size-3.5" />}>
-          <div className="grid grid-cols-2 gap-2">
-            <label className="block">
-              <span className="mb-1.5 block text-xs text-cendre">Commence le</span>
-              <input type="date" required value={v.debut} min="2000-01-01" max="2099-12-31" onChange={(e) => changerDebut(e.target.value)} className="champ px-3" />
-            </label>
-            <label className="block">
-              <span className="mb-1.5 block text-xs text-cendre">Se termine le</span>
-              <input type="date" required value={v.fin} min={v.debut} max="2099-12-31" onChange={(e) => maj({ fin: e.target.value })} className="champ px-3" />
-            </label>
-          </div>
-          <div className="mt-3 flex flex-wrap items-center gap-1.5">
-            {DUREES.map((d) => {
-              const fin = datesValides ? finApres(v.debut, d.ajout) : null;
-              return (
-                <button
-                  key={d.libelle}
-                  type="button"
-                  disabled={!fin}
-                  onClick={() => fin && maj({ fin })}
-                  aria-pressed={fin === v.fin}
-                  className={clsx(
-                    "min-h-9 rounded-full border px-3.5 text-[0.8rem] transition",
-                    fin === v.fin ? "border-white/40 bg-white/10 text-white" : "border-white/10 text-cendre hover:border-white/25 hover:text-white",
-                  )}
-                >
-                  {d.libelle}
-                </button>
-              );
-            })}
-            {dansLOrdre && <span className="ml-auto text-sm tabular-nums text-brume">{texteDuree(v)}</span>}
-          </div>
-        </Rubrique>
-
-        {dansLOrdre && <Superposes dossiers={dossiers} dates={v} sauf={dossier?.id} />}
-
-        <Rubrique libelle="Couleur sur la frise">
-          <div role="radiogroup" aria-label="Couleur" className="flex flex-wrap gap-2 sm:gap-2.5">
-            {COULEURS_DOSSIER.map((c) => {
-              const actif = c.valeur === v.couleur;
-              return (
-                <button
-                  key={c.valeur}
-                  type="button"
-                  role="radio"
-                  aria-checked={actif}
-                  aria-label={c.nom}
-                  title={c.nom}
-                  onClick={() => maj({ couleur: c.valeur })}
-                  className="flex size-9 items-center justify-center rounded-full transition-transform sm:size-10 duration-300 ease-[var(--ease-ressort)] hover:scale-110"
-                  style={{ background: c.valeur, boxShadow: actif ? `0 0 0 3px #0a0a0c, 0 0 0 5px ${c.valeur}` : undefined }}
-                >
-                  {actif && <Check className="size-4 text-black" strokeWidth={3} />}
-                </button>
-              );
-            })}
-          </div>
-        </Rubrique>
-
-        <Rubrique libelle="Détails (facultatif)">
-          <ChampIcone icone={<UserRound className="size-4" />} libelle="Client" valeur={v.client} onChange={(client) => maj({ client: client.slice(0, 160) })} placeholder="Client" />
-          <label className="relative mt-2 block">
-            <span className="sr-only">Observations</span>
-            <span className="pointer-events-none absolute left-4 top-[1.05rem] text-cendre">
-              <NotebookPen className="size-4" />
-            </span>
-            <textarea
-              value={v.observations}
-              onChange={(e) => maj({ observations: e.target.value })}
-              placeholder="Observations"
-              maxLength={4000}
-              rows={4}
-              className="champ min-h-28 resize-y py-3.5 pl-11 leading-relaxed"
-            />
+          noValidate
+        >
+          <label className="sr-only" htmlFor="nom-dossier">
+            Nom du dossier
           </label>
-        </Rubrique>
+          <textarea
+            id="nom-dossier"
+            ref={refNom}
+            rows={1}
+            value={v.nom}
+            maxLength={160}
+            onChange={(e) => maj({ nom: e.target.value.replace(/\n/g, " ") })}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.metaKey && !e.ctrlKey) e.preventDefault();
+            }}
+            placeholder="Nom du dossier"
+            className="field-sizing-content mt-1 w-full resize-none bg-transparent text-[clamp(1.75rem,4.2vw,2.4rem)] font-light leading-[1.1] tracking-[-0.02em] text-white placeholder:text-[#4a4a52] focus:outline-none"
+          />
 
-        {dossier && <Meta dossier={dossier} />}
+          <Rubrique libelle="Du premier au dernier jour" icone={<CalendarRange className="size-3.5" />}>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="block">
+                <span className="mb-1.5 block text-xs text-cendre">Commence le</span>
+                <input type="date" required value={v.debut} min="2000-01-01" max="2099-12-31" onChange={(e) => changerDebut(e.target.value)} className="champ px-3" />
+              </label>
+              <label className="block">
+                <span className="mb-1.5 block text-xs text-cendre">Se termine le</span>
+                <input type="date" required value={v.fin} min={v.debut} max="2099-12-31" onChange={(e) => maj({ fin: e.target.value })} className="champ px-3" />
+              </label>
+            </div>
+            <div className="mt-3 flex flex-wrap items-center gap-1.5">
+              {DUREES.map((d) => {
+                const fin = datesValides ? finApres(v.debut, d.ajout) : null;
+                return (
+                  <button
+                    key={d.libelle}
+                    type="button"
+                    disabled={!fin}
+                    onClick={() => fin && maj({ fin })}
+                    aria-pressed={fin === v.fin}
+                    className={clsx(
+                      "min-h-9 rounded-full border px-3.5 text-[0.8rem] transition",
+                      fin === v.fin ? "border-white/40 bg-white/10 text-white" : "border-white/10 text-cendre hover:border-white/25 hover:text-white",
+                    )}
+                  >
+                    {d.libelle}
+                  </button>
+                );
+              })}
+              {dansLOrdre && <span className="ml-auto text-sm tabular-nums text-brume">{texteDuree(v)}</span>}
+            </div>
+          </Rubrique>
 
-        {dossier && (
-          <div className="mt-8 border-t border-white/[0.06] pt-5">
-            {suppression ? (
-              <div className="flex flex-wrap items-center gap-3 animate-fondu">
-                <span className="text-sm text-brume">
-                  Supprimer définitivement ce dossier ?
-                  {suppression.jours > 0 && <strong className="font-medium text-white"> {texteJours(suppression.jours)} de travail coché{suppression.jours > 1 ? "s seront perdus" : " sera perdu"}.</strong>}
-                </span>
-                <button type="button" onClick={supprimer} disabled={envoi} className="bouton-contour border-corail/60 text-[#ff8f9a] hover:bg-corail/10">
-                  Oui, supprimer
+          {dansLOrdre && <Superposes dossiers={dossiers} dates={v} sauf={dossier?.id} />}
+
+          <Rubrique libelle="Couleur sur la frise">
+            <div role="radiogroup" aria-label="Couleur" className="flex flex-wrap gap-2 sm:gap-2.5">
+              {COULEURS_DOSSIER.map((c) => {
+                const actif = c.valeur === v.couleur;
+                return (
+                  <button
+                    key={c.valeur}
+                    type="button"
+                    role="radio"
+                    aria-checked={actif}
+                    aria-label={c.nom}
+                    title={c.nom}
+                    onClick={() => maj({ couleur: c.valeur })}
+                    className="flex size-9 items-center justify-center rounded-full transition-transform sm:size-10 duration-300 ease-[var(--ease-ressort)] hover:scale-110"
+                    style={{ background: c.valeur, boxShadow: actif ? `0 0 0 3px #0a0a0c, 0 0 0 5px ${c.valeur}` : undefined }}
+                  >
+                    {actif && <Check className="size-4 text-black" strokeWidth={3} />}
+                  </button>
+                );
+              })}
+            </div>
+          </Rubrique>
+
+          <Rubrique libelle="Détails (facultatif)">
+            <ChampIcone icone={<UserRound className="size-4" />} libelle="Client" valeur={v.client} onChange={(client) => maj({ client: client.slice(0, 160) })} placeholder="Client" />
+            <label className="relative mt-2 block">
+              <span className="sr-only">Observations</span>
+              <span className="pointer-events-none absolute left-4 top-[1.05rem] text-cendre">
+                <NotebookPen className="size-4" />
+              </span>
+              <textarea
+                value={v.observations}
+                onChange={(e) => maj({ observations: e.target.value })}
+                placeholder="Observations"
+                maxLength={4000}
+                rows={4}
+                className="champ min-h-28 resize-y py-3.5 pl-11 leading-relaxed"
+              />
+            </label>
+          </Rubrique>
+
+          {dossier && <Meta dossier={dossier} />}
+
+          {dossier && (
+            <div className="mt-8 border-t border-white/[0.06] pt-5">
+              {suppression ? (
+                <div className="flex flex-wrap items-center gap-3 animate-fondu">
+                  <span className="text-sm text-brume">
+                    Supprimer définitivement ce dossier ?
+                    {suppression.jours > 0 && <strong className="font-medium text-white"> {texteJours(suppression.jours)} de travail coché{suppression.jours > 1 ? "s seront perdus" : " sera perdu"}.</strong>}
+                  </span>
+                  <button type="button" onClick={supprimer} disabled={envoi} className="bouton-contour border-corail/60 text-[#ff8f9a] hover:bg-corail/10">
+                    Oui, supprimer
+                  </button>
+                  <button type="button" onClick={() => setSuppression(null)} className="bouton-fantome">
+                    Non
+                  </button>
+                </div>
+              ) : (
+                <button type="button" onClick={demanderSuppression} className="bouton-fantome -ml-3 text-[#ff8f9a] hover:text-[#ffb3ba]">
+                  <Trash2 className="size-4" />
+                  Supprimer le dossier
                 </button>
-                <button type="button" onClick={() => setSuppression(null)} className="bouton-fantome">
-                  Non
-                </button>
-              </div>
-            ) : (
-              <button type="button" onClick={demanderSuppression} className="bouton-fantome -ml-3 text-[#ff8f9a] hover:text-[#ffb3ba]">
-                <Trash2 className="size-4" />
-                Supprimer le dossier
-              </button>
-            )}
-          </div>
-        )}
+              )}
+            </div>
+          )}
+        </form>
       </div>
 
       <div className="border-t border-white/[0.06] bg-nuit-1/95 px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur md:px-8 md:pb-6 md:pt-4">
@@ -339,16 +386,18 @@ function Formulaire({
           </p>
         )}
         <div className="flex items-center gap-3">
-          <button type="button" onClick={() => fermer()} className="bouton-contour flex-1 md:flex-none">
-            Annuler
-          </button>
-          <button type="submit" disabled={envoi} className="bouton-principal flex-[2] md:ml-auto md:flex-none md:px-8">
+          {!equipe?.affichee && (
+            <button type="button" onClick={() => fermer()} className="bouton-contour flex-1 md:flex-none">
+              Annuler
+            </button>
+          )}
+          <button type="submit" form={idForm} disabled={envoi} className="bouton-principal flex-[2] md:ml-auto md:flex-none md:px-8">
             {envoi && <Rotor />}
             {creation ? "Ajouter le dossier" : "Enregistrer"}
           </button>
         </div>
       </div>
-    </form>
+    </>
   );
 }
 
@@ -412,7 +461,7 @@ function Meta({ dossier }: { dossier: Dossier }) {
   return (
     <p className="mt-8 text-xs text-cendre">
       Créé par {nomAffiche(dossier.createur)}, le {versParis(dossier.cree_le).toFormat("d LLL yyyy")}
-      {dossier.modifie_le !== dossier.cree_le && <> · modifié {relatif(dossier.modifie_le)}</>}
+      {dossier.modifie_le !== dossier.cree_le && <> · modifié <span suppressHydrationWarning>{relatif(dossier.modifie_le)}</span></>}
     </p>
   );
 }

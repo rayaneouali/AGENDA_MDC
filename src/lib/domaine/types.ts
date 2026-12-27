@@ -33,6 +33,8 @@ export type Dossier = DossierLigne & { createur: PersonneResume | null; chef: Ch
 export type Equipier = Pick<Tables["equipiers"]["Row"], "id" | "nom" | "actif">;
 export type Chef = Pick<Equipier, "id" | "nom">;
 export type JourTravaille = Pick<Tables["jours_travailles"]["Row"], "dossier_id" | "equipier_id" | "jour">;
+/** Un gars prévu sur un dossier, avant son début. */
+export type MembrePrevu = Pick<Tables["dossiers_equipe"]["Row"], "dossier_id" | "equipier_id">;
 
 /** Tout ce que l'interface doit savoir sur la personne connectée. */
 export type Contexte = {

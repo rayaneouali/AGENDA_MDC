@@ -45,7 +45,8 @@ Modèle de données (détail dans `supabase/migrations/`) :
 | `acces_sections` | Rôle d'une personne dans une section : `employe` ou `responsable`. |
 | `dossiers` | Les dossiers de la frise : nom, client, premier et dernier jour, couleur, observations, chef d'équipe (`chef_id`, facultatif). |
 | `equipiers` | « Nos gars » : un nom et `actif`. Ce ne sont pas des comptes. Jamais supprimés : on cesse de les proposer. |
-| `jours_travailles` | Une ligne = ce gars a travaillé ce jour-là sur ce dossier. Lisible seulement par l'admin et le responsable des dossiers. Supprimer un dossier efface ses jours. |
+| `jours_travailles` | Une ligne = ce gars a travaillé ce jour-là sur ce dossier. Un seul dossier par gars et par jour (contrainte `jours_travailles_un_dossier_par_jour`). Lisible seulement par l'admin et le responsable des dossiers. Supprimer un dossier efface ses jours. |
+| `dossiers_equipe` | L'équipe prévue d'un dossier, choisie avant son début. Ne compte aucun jour. Un gars n'est prévu que sur un dossier à venir aux mêmes dates (déclencheur). Mêmes accès que `jours_travailles`. |
 | `taches` | Les tâches (section, titre, début/fin, statut, urgente, assignée à, créée par, origine). |
 
 ---
@@ -81,10 +82,11 @@ supabase/migrations/20261222110000_notifications_push.sql        notifications d
 supabase/migrations/20261226100000_entreprises.sql                niveau « entreprise » : cloison entre entreprises, publication temps réel de `entreprises`, sans diffusion des suppressions
 supabase/migrations/20261226120000_dossiers.sql                  section « Dossiers » : table dossiers (dates en jours), règles d'accès, publication temps réel
 supabase/migrations/20261227100000_jours_travailles.sql          « Nos gars » : tables equipiers et jours_travailles, colonne dossiers.chef_id, règles d'accès, publication temps réel
+supabase/migrations/20261227160000_equipes_prevues.sql           Table dossiers_equipe, un gars = un seul dossier à la fois, règles d'accès, publication temps réel
 ```
 
 - Avec **Supabase Cloud** : `npx supabase link --project-ref …` puis `npx supabase db push` (README, section 6a).
-- Avec **Supabase auto-hébergé** : appliquer les 11 fichiers dans l'ordre (par exemple avec `psql`) sur la base, ou utiliser `npx supabase db push --db-url postgresql://…`. Les migrations ajoutent `taches`, `dossiers`, `jours_travailles` et `entreprises` à la publication `supabase_realtime` si elle existe : vérifier que le temps réel est actif.
+- Avec **Supabase auto-hébergé** : appliquer les 12 fichiers dans l'ordre (par exemple avec `psql`) sur la base, ou utiliser `npx supabase db push --db-url postgresql://…`. Les migrations ajoutent `taches`, `dossiers`, `dossiers_equipe`, `jours_travailles` et `entreprises` à la publication `supabase_realtime` si elle existe : vérifier que le temps réel est actif.
 
 ### Ce qu'il ne faut PAS envoyer en production
 
@@ -200,7 +202,7 @@ Le plan de déploiement proposé (clé de déploiement, Caddy, systemd, migratio
 - **Caddy** : l'appli envoie déjà `X-Frame-Options: DENY`, `X-Content-Type-Options`, `Referrer-Policy` et `Permissions-Policy`. Ajouter HSTS, sans envoyer d'autres valeurs pour ces quatre en-têtes. Garder le même mode SSL Cloudflare que `maquettes.gleamly.fr` (Full strict).
 - **Contrôle de la clé secrète** après chaque build (aucune occurrence dans `.next/static`, aucune variable secrète préfixée `NEXT_PUBLIC_`) : garder tel que prévu.
 - **Après les migrations**, vérifier :
-  - les tables `sections`, `profils`, `acces_sections`, `taches`, `dossiers`, `equipiers` et `jours_travailles`, RLS activée ;
+  - les tables `sections`, `profils`, `acces_sections`, `taches`, `dossiers`, `equipiers`, `dossiers_equipe` et `jours_travailles`, RLS activée ;
   - 4 lignes dans `sections` (dont « Dossiers », `genre = 'dossiers'`) ;
   - `taches` et `entreprises` dans la publication `supabase_realtime`, sans les suppressions (`pubdelete` à faux).
 - **Premier admin**, une fois le SMTP en place : `npm run creer-admin -- <adresse de Rayane> "Rayane Ouali"`, en tant que `mdc`, avec l'environnement de production (demander l'adresse à Rayane). Si les e-mails ne partent pas encore, utiliser `--mot-de-passe` et laisser Rayane saisir le mot de passe lui-même.

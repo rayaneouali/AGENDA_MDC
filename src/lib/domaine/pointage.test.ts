@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { jourDe } from "./dossiers";
-import { cleNom, garsDuJour, joursACocher, joursDuMois, lireNoms, nomPropre, questionVeille, recapituler, semaineDe, semaineVoisine, veilleDe } from "./pointage";
+import { cleNom, dejaPrevus, encoreAilleurs, garsDuJour, joursACocher, joursDuMois, lireNoms, nomPropre, questionVeille, recapituler, semaineDe, semaineVoisine, veilleDe } from "./pointage";
 
 const auj = jourDe("2026-12-23").set({ hour: 23, minute: 50 }); // un mercredi
 const dossier = { debut: "2026-12-10", fin: "2027-01-08" };
@@ -30,6 +30,17 @@ describe("cocher un jour", () => {
     expect(veilleDe(jours, "2026-12-18")).toEqual({ jour: "2026-12-17", equipiers: ["a"] });
     expect(veilleDe(jours, "2026-12-17")).toBeNull();
   });
+  it("avant le début : qui est déjà pris sur un autre dossier", () => {
+    const d = (id: string, debut: string, fin: string) => ({ id, debut, fin });
+    const p1 = d("P1", "2027-01-04", "2027-01-15");
+    const tous = [p1, d("P2", "2027-01-15", "2027-01-29"), d("P3", "2027-01-18", "2027-01-29"), d("EC", "2026-12-01", "2027-01-08"), d("FINI", "2026-12-01", "2026-12-31")];
+    const equipes = [["P1", "a"], ["P2", "b"], ["P3", "c"], ["EC", "e"]].map(([dossier_id, equipier_id]) => ({ dossier_id, equipier_id }));
+    // b : un seul jour en commun suffit. c : dossier d'après. e : dossier déjà commencé, on y coche jour par jour.
+    expect([...dejaPrevus(equipes, p1, tous, auj)].map(([id, x]) => [id, x.id])).toEqual([["b", "P2"]]);
+    // a a fini sur EC mais est passé ailleurs depuis ; k y est encore ; f est sur un dossier terminé avant P1.
+    const jours = [j("a", "EC", "2026-12-21"), j("a", "FINI", "2026-12-22"), j("k", "FINI", "2026-12-18"), j("k", "EC", "2026-12-22"), j("f", "FINI", "2026-12-22")];
+    expect([...encoreAilleurs(jours, p1, tous, auj)].map(([id, x]) => [id, x.id])).toEqual([["k", "EC"]]);
+  });
   it("pose la question avec le bon jour", () => {
     expect(questionVeille("2026-12-22", "2026-12-23", auj)).toBe("Les mêmes qu'hier ?");
     expect(questionVeille("2026-12-18", "2026-12-21", auj)).toBe("Les mêmes que vendredi ?");
@@ -41,24 +52,25 @@ describe("cocher un jour", () => {
     const ordre = (jours: typeof avant) => garsDuJour(liste, jours, "2026-12-22", "z").map((e) => e.id);
     expect(ordre(avant)).toEqual(["z", "k", "a", "b"]);
     expect(ordre([...avant, j("b", "D1", "2026-12-22")])).toEqual(["z", "k", "a", "b"]);
+    expect(garsDuJour(liste, [], "2026-12-22", null, ["z"]).map((e) => e.id)).toEqual(["z", "a", "b", "k"]); // prévu : en haut
     expect(garsDuJour(liste, avant, "2026-12-21", null).map((e) => e.id)).toContain("p"); // parti depuis, mais coché ce jour-là
   });
 });
 
 describe("compter", () => {
   const equipe = [gars("z", "Zoé"), gars("k", "Karim"), gars("p", "Paul", false), gars("m", "Marc", false), gars("e", "Élie")];
-  const jours = [j("k", "D1", "2026-12-21"), j("k", "D1", "2026-12-22"), j("k", "D2", "2026-12-22"), j("k", "D2", "2026-11-30"), j("k", "D2", "2026-12-23"), j("m", "D1", "2026-12-21")];
+  const jours = [j("k", "D1", "2026-12-21"), j("k", "D1", "2026-12-22"), j("k", "D2", "2026-11-30"), j("k", "D2", "2026-11-27"), j("k", "D2", "2026-12-23"), j("m", "D1", "2026-12-21")];
   const lignes = recapituler(equipe, jours);
 
-  it("un jour sur deux dossiers compte une seule fois dans le total, et sur chaque dossier", () => {
+  it("additionne les jours, par dossier et par mois", () => {
     const karim = lignes.find((l) => l.equipier.id === "k")!;
-    expect(karim.total).toBe(4);
+    expect(karim.total).toBe(5);
     expect(karim.dossiers).toEqual([{ dossierId: "D2", jours: 3 }, { dossierId: "D1", jours: 2 }]);
-    expect(karim.parJour.get("2026-12-22")).toEqual(["D1", "D2"]);
-    expect([joursDuMois(karim, "2026-12"), joursDuMois(karim, "2026-11"), joursDuMois(karim, "2026-10")]).toEqual([3, 1, 0]);
+    expect(karim.parJour.get("2026-12-22")).toBe("D1");
+    expect([joursDuMois(karim, "2026-12"), joursDuMois(karim, "2026-11"), joursDuMois(karim, "2026-10")]).toEqual([3, 2, 0]);
   });
   it("montre ceux qui ont zéro jour, mais pas les anciens qui n'ont pas travaillé", () => {
-    expect(lignes.map((l) => `${l.equipier.nom} ${l.total}`)).toEqual(["Élie 0", "Karim 4", "Marc 1", "Zoé 0"]);
+    expect(lignes.map((l) => `${l.equipier.nom} ${l.total}`)).toEqual(["Élie 0", "Karim 5", "Marc 1", "Zoé 0"]);
   });
 });
 

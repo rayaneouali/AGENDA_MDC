@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database";
 import { bornesAccueil, maintenant } from "./dates";
-import { SELECTION_DOSSIER, SELECTION_TACHE, type Dossier, type Equipier, type JourTravaille, type Tache } from "./types";
+import { SELECTION_DOSSIER, SELECTION_TACHE, type Dossier, type Equipier, type JourTravaille, type MembrePrevu, type Tache } from "./types";
 
 type Client = SupabaseClient<Database>;
 
@@ -146,6 +146,13 @@ export async function joursTravailles(supabase: Client, debut: string, fin: stri
     jours.push(...(data ?? []));
     if ((data?.length ?? 0) < PAGE) return jours;
   }
+}
+
+/** Les équipes prévues des dossiers qui se terminent à partir de ce jour. */
+export async function equipesPrevues(supabase: Client, depuis: string): Promise<MembrePrevu[]> {
+  const { data, error } = await supabase.from("dossiers_equipe").select("dossier_id, equipier_id, dossiers!inner(fin)").gte("dossiers.fin", depuis).order("ajoute_le", { ascending: false }).limit(1000);
+  if (error) throw error;
+  return (data ?? []).map(({ dossier_id, equipier_id }) => ({ dossier_id, equipier_id }));
 }
 
 /** Combien de jours sont cochés sur ce dossier (à annoncer avant de le supprimer). */

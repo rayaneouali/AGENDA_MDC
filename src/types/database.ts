@@ -121,6 +121,32 @@ isOneToOne: false
       referencedColumns: ["id","entreprise_id"]
     }
                   ]
+                },"dossiers_equipe": {
+                  Row: {
+                    "ajoute_le": string,"dossier_id": string,"entreprise_id": string,"equipier_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "ajoute_le"?: string,"dossier_id": string,"entreprise_id"?: string,"equipier_id": string
+                  }
+                  Update: {
+                    "ajoute_le"?: string,"dossier_id"?: string,"entreprise_id"?: string,"equipier_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "dossiers_equipe_dossier_fkey"
+      columns: ["dossier_id","entreprise_id"]
+isOneToOne: false
+      referencedRelation: "dossiers"
+      referencedColumns: ["id","entreprise_id"]
+    },{
+      foreignKeyName: "dossiers_equipe_equipier_fkey"
+      columns: ["equipier_id","entreprise_id"]
+isOneToOne: false
+      referencedRelation: "equipiers"
+      referencedColumns: ["id","entreprise_id"]
+    }
+                  ]
                 },"entreprises": {
                   Row: {
                     "actif": boolean,"cree_le": string,"derniere_suppression": string | null,"id": string,"nom": string

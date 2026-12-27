@@ -18,6 +18,7 @@ export function messageErreur(erreur: unknown): string {
   if (message.includes("dossiers_dates_plausibles")) return "Vérifiez l'année des dates.";
   if (message.includes("equipiers_nom_unique")) return "Ce nom existe déjà dans la liste.";
   if (message.includes("equipiers_nom_non_vide")) return "Un nom fait entre 1 et 80 caractères.";
+  if (message.includes("jours_travailles_un_dossier_par_jour")) return "Un gars est déjà coché sur un autre dossier ce jour-là.";
   if (message.includes("Invalid login credentials")) return "Email ou mot de passe incorrect.";
   if (message.includes("Email not confirmed")) return "Votre adresse email n'est pas encore confirmée.";
   if (message.includes("User is banned")) return "Ce compte a été désactivé. Contactez l'administrateur.";
