@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database";
 import { bornesAccueil, maintenant } from "./dates";
-import { SELECTION_DOSSIER, SELECTION_TACHE, type Dossier, type Tache } from "./types";
+import { SELECTION_DOSSIER, SELECTION_TACHE, type Dossier, type Equipier, type JourTravaille, type Tache } from "./types";
 
 type Client = SupabaseClient<Database>;
 
@@ -118,4 +118,39 @@ export async function tousLesDossiers(supabase: Client): Promise<Dossier[]> {
   const { data, error } = await supabase.from("dossiers").select(SELECTION_DOSSIER).order("debut", { ascending: false }).limit(1000);
   if (error) throw error;
   return ((data ?? []) as unknown as Dossier[]).reverse();
+}
+
+/** « Nos gars », y compris ceux qu'on ne propose plus. */
+export async function tousLesEquipiers(supabase: Client): Promise<Equipier[]> {
+  const { data, error } = await supabase.from("equipiers").select("id, nom, actif").order("nom").limit(1000);
+  if (error) throw error;
+  return data ?? [];
+}
+
+const PAGE = 1000;
+
+/** Les jours travaillés entre deux dates, sur tous les dossiers. Lus par paquets : Supabase s'arrête à 1000 lignes. */
+export async function joursTravailles(supabase: Client, debut: string, fin: string): Promise<JourTravaille[]> {
+  const jours: JourTravaille[] = [];
+  for (;;) {
+    const { data, error } = await supabase
+      .from("jours_travailles")
+      .select("dossier_id, equipier_id, jour")
+      .gte("jour", debut)
+      .lte("jour", fin)
+      .order("jour")
+      .order("equipier_id")
+      .order("dossier_id")
+      .range(jours.length, jours.length + PAGE - 1);
+    if (error) throw error;
+    jours.push(...(data ?? []));
+    if ((data?.length ?? 0) < PAGE) return jours;
+  }
+}
+
+/** Combien de jours sont cochés sur ce dossier (à annoncer avant de le supprimer). */
+export async function nombreDeJours(supabase: Client, dossierId: string) {
+  const { count, error } = await supabase.from("jours_travailles").select("jour", { count: "exact", head: true }).eq("dossier_id", dossierId);
+  if (error) throw error;
+  return count ?? 0;
 }

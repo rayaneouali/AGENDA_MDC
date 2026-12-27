@@ -91,17 +91,23 @@ isOneToOne: true
                   ]
                 },"dossiers": {
                   Row: {
-                    "client": string | null,"couleur": string,"cree_le": string,"cree_par": string,"debut": string,"entreprise_id": string,"fin": string,"id": string,"modifie_le": string,"nom": string,"observations": string | null,"section_id": string
+                    "chef_id": string | null,"client": string | null,"couleur": string,"cree_le": string,"cree_par": string,"debut": string,"entreprise_id": string,"fin": string,"id": string,"modifie_le": string,"nom": string,"observations": string | null,"section_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "client"?: string | null,"couleur": string,"cree_le"?: string,"cree_par"?: string,"debut": string,"entreprise_id"?: string,"fin": string,"id"?: string,"modifie_le"?: string,"nom": string,"observations"?: string | null,"section_id": string
+                    "chef_id"?: string | null,"client"?: string | null,"couleur": string,"cree_le"?: string,"cree_par"?: string,"debut": string,"entreprise_id"?: string,"fin": string,"id"?: string,"modifie_le"?: string,"nom": string,"observations"?: string | null,"section_id": string
                   }
                   Update: {
-                    "client"?: string | null,"couleur"?: string,"cree_le"?: string,"cree_par"?: string,"debut"?: string,"entreprise_id"?: string,"fin"?: string,"id"?: string,"modifie_le"?: string,"nom"?: string,"observations"?: string | null,"section_id"?: string
+                    "chef_id"?: string | null,"client"?: string | null,"couleur"?: string,"cree_le"?: string,"cree_par"?: string,"debut"?: string,"entreprise_id"?: string,"fin"?: string,"id"?: string,"modifie_le"?: string,"nom"?: string,"observations"?: string | null,"section_id"?: string
                   }
                   Relationships: [
                     {
+      foreignKeyName: "dossiers_chef_fkey"
+      columns: ["chef_id","entreprise_id"]
+isOneToOne: false
+      referencedRelation: "equipiers"
+      referencedColumns: ["id","entreprise_id"]
+    },{
       foreignKeyName: "dossiers_cree_par_fkey"
       columns: ["cree_par","entreprise_id"]
 isOneToOne: false
@@ -128,6 +134,58 @@ isOneToOne: false
                   }
                   Relationships: [
                     
+                  ]
+                },"equipiers": {
+                  Row: {
+                    "actif": boolean,"cree_le": string,"entreprise_id": string,"id": string,"nom": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actif"?: boolean,"cree_le"?: string,"entreprise_id"?: string,"id"?: string,"nom": string
+                  }
+                  Update: {
+                    "actif"?: boolean,"cree_le"?: string,"entreprise_id"?: string,"id"?: string,"nom"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "equipiers_entreprise_id_fkey"
+      columns: ["entreprise_id"]
+isOneToOne: false
+      referencedRelation: "entreprises"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"jours_travailles": {
+                  Row: {
+                    "coche_le": string,"coche_par": string | null,"dossier_id": string,"entreprise_id": string,"equipier_id": string,"jour": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "coche_le"?: string,"coche_par"?: string | null,"dossier_id": string,"entreprise_id"?: string,"equipier_id": string,"jour": string
+                  }
+                  Update: {
+                    "coche_le"?: string,"coche_par"?: string | null,"dossier_id"?: string,"entreprise_id"?: string,"equipier_id"?: string,"jour"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "jours_travailles_coche_par_fkey"
+      columns: ["coche_par","entreprise_id"]
+isOneToOne: false
+      referencedRelation: "profils"
+      referencedColumns: ["id","entreprise_id"]
+    },{
+      foreignKeyName: "jours_travailles_dossier_fkey"
+      columns: ["dossier_id","entreprise_id"]
+isOneToOne: false
+      referencedRelation: "dossiers"
+      referencedColumns: ["id","entreprise_id"]
+    },{
+      foreignKeyName: "jours_travailles_equipier_fkey"
+      columns: ["equipier_id","entreprise_id"]
+isOneToOne: false
+      referencedRelation: "equipiers"
+      referencedColumns: ["id","entreprise_id"]
+    }
                   ]
                 },"profils": {
                   Row: {

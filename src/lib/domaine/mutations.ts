@@ -2,7 +2,7 @@
 
 import { supabaseNavigateur } from "@/lib/supabase/navigateur";
 import { messageErreur } from "./erreurs";
-import { SELECTION_DOSSIER, SELECTION_TACHE, type Dossier, type SaisieDossier, type SaisieTache, type Statut, type Tache } from "./types";
+import { SELECTION_DOSSIER, SELECTION_TACHE, type Dossier, type Equipier, type SaisieDossier, type SaisieTache, type Statut, type Tache } from "./types";
 
 /**
  * Écritures faites depuis le navigateur. La base vérifie chaque opération
@@ -61,7 +61,7 @@ export async function creerDossier(sectionId: string, saisie: SaisieDossier): Pr
   return { ok: true, valeur: data as unknown as Dossier };
 }
 
-export async function modifierDossier(id: string, champs: Partial<SaisieDossier>): Promise<Resultat<Dossier>> {
+export async function modifierDossier(id: string, champs: Partial<SaisieDossier> & { chef_id?: string | null }): Promise<Resultat<Dossier>> {
   const { data, error } = await supabaseNavigateur().from("dossiers").update(champs).eq("id", id).select(SELECTION_DOSSIER).maybeSingle();
   if (error) return { ok: false, erreur: messageErreur(error) };
   if (!data) return { ok: false, erreur: "Ce dossier n'existe plus, ou vous n'avez pas le droit de le modifier." };
@@ -75,4 +75,43 @@ export async function supprimerDossier(id: string): Promise<Resultat<null>> {
   if (count === 0) return { ok: false, erreur: "Ce dossier n'existe plus, ou vous n'avez pas le droit de le supprimer." };
   signalerChangement();
   return { ok: true, valeur: null };
+}
+
+/* Nos gars et leurs jours travaillés ------------------------------------- */
+
+const fait = (error: unknown): Resultat<null> => (error ? { ok: false, erreur: messageErreur(error) } : { ok: true, valeur: null });
+
+/** Ajoute des noms à « Nos gars », et propose de nouveau ceux qui en étaient sortis. */
+export async function ajouterGars(noms: string[], reviennent: Equipier[]): Promise<Resultat<null>> {
+  const supabase = supabaseNavigateur();
+  if (reviennent.length) {
+    const { error } = await supabase.from("equipiers").update({ actif: true }).in("id", reviennent.map((e) => e.id));
+    if (error) return fait(error);
+  }
+  if (!noms.length) return fait(null);
+  const { error } = await supabase.from("equipiers").insert(noms.map((nom) => ({ nom })));
+  return fait(error);
+}
+
+export async function modifierGars(id: string, champs: Partial<Pick<Equipier, "nom" | "actif">>): Promise<Resultat<Equipier>> {
+  const { data, error } = await supabaseNavigateur().from("equipiers").update(champs).eq("id", id).select("id, nom, actif").maybeSingle();
+  if (error) return { ok: false, erreur: messageErreur(error) };
+  return data ? { ok: true, valeur: data } : { ok: false, erreur: "Vous n'avez pas le droit de modifier cette personne." };
+}
+
+export async function choisirChef(dossierId: string, equipierId: string | null) {
+  return modifierDossier(dossierId, { chef_id: equipierId });
+}
+
+/** Coche ces gars, ce jour-là, sur ce dossier. Recocher quelqu'un déjà coché ne change rien. */
+export async function cocher(dossierId: string, jour: string, equipiers: string[]) {
+  const { error } = await supabaseNavigateur()
+    .from("jours_travailles")
+    .upsert(equipiers.map((equipier_id) => ({ dossier_id: dossierId, equipier_id, jour })), { onConflict: "dossier_id,equipier_id,jour", ignoreDuplicates: true });
+  return fait(error);
+}
+
+export async function decocher(dossierId: string, jour: string, equipiers: string[]) {
+  const { error } = await supabaseNavigateur().from("jours_travailles").delete().eq("dossier_id", dossierId).eq("jour", jour).in("equipier_id", equipiers);
+  return fait(error);
 }

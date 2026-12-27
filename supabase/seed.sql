@@ -214,3 +214,34 @@ from (values
 ) as d(nom, client, debut, fin, couleur, observations)
 cross join (select id from public.sections where genre = 'dossiers') s
 cross join (select id from public.profils where email = 'patron@rayonnage.test') p;
+
+-- -----------------------------------------------------------------------------
+-- « Nos gars », les chefs d'équipe et les jours travaillés (lundi à vendredi,
+-- avec quelques absences ; aujourd'hui n'est pas encore coché)
+-- -----------------------------------------------------------------------------
+insert into public.equipiers (entreprise_id, nom)
+select e.id, g.nom from public.entreprises e, unnest(array['Ali Haddad', 'Bruno Costa', 'Karim Benali', 'Lucas Bernard', 'Mehdi Slimani', 'Yanis Morel']) as g(nom);
+
+create temp table equipes_demo as
+select d.id as dossier_id, d.nom as dossier, d.debut, d.fin, g.id as equipier_id, g.nom as gars, x.chef
+from (values
+  ('Entrepôt de Corbas%', 'Karim Benali', true), ('Entrepôt de Corbas%', 'Ali Haddad', false), ('Entrepôt de Corbas%', 'Yanis Morel', false),
+  ('Extension mezzanine', 'Bruno Costa', true), ('Extension mezzanine', 'Yanis Morel', false),
+  ('Mise en conformité%', 'Lucas Bernard', true), ('Mise en conformité%', 'Mehdi Slimani', false),
+  ('Démontage du site%',  'Karim Benali', true), ('Démontage du site%',  'Mehdi Slimani', false)
+) as x(dossier, gars, chef)
+join public.dossiers d on d.nom like x.dossier
+join public.equipiers g on g.nom = x.gars;
+
+update public.dossiers d set chef_id = x.equipier_id from equipes_demo x where x.dossier_id = d.id and x.chef;
+
+-- Karim finit Givors le jour où il commence Corbas ; Yanis alterne d'une semaine à l'autre.
+insert into public.jours_travailles (dossier_id, equipier_id, jour)
+select x.dossier_id, x.equipier_id, j::date
+from equipes_demo x
+cross join lateral generate_series(x.debut, least(x.fin, (now() at time zone 'Europe/Paris')::date - 1), interval '1 day') j
+where extract(isodow from j) < 6
+  and (extract(doy from j)::int + ascii(x.gars)) % 9 <> 0
+  and not (x.gars = 'Karim Benali' and x.dossier like 'Démontage%' and j > (now() at time zone 'Europe/Paris')::date - 33)
+  and not (x.gars = 'Yanis Morel' and (extract(week from j)::int % 2 = 0) = (x.dossier like 'Entrepôt%'));
+drop table equipes_demo;

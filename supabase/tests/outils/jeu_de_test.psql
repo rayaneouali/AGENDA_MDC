@@ -8,6 +8,7 @@ create extension if not exists pgtap with schema extensions;
 
 -- On part d'une base propre (le seed est ignoré le temps du test).
 delete from public.dossiers;
+delete from public.equipiers;
 delete from public.taches;
 delete from public.acces_sections;
 update public.profils set est_admin = false;

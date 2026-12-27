@@ -14,13 +14,16 @@ import { useEditeurTache } from "./EditeurTache";
 export function BoutonNouvelleTache({ flottant = false }: { flottant?: boolean }) {
   const ctx = useContexte();
   const { creer } = useEditeurTache();
-  const dossiers = usePathname() === "/dossiers" && peutGererDossiers(ctx);
+  const chemin = usePathname();
+  const dossiers = chemin === "/dossiers" && peutGererDossiers(ctx);
   if (!dossiers && sectionsCreables(ctx).length === 0) return null;
 
   const libelle = dossiers ? "Nouveau dossier" : "Nouvelle tâche";
   const ajouter = () => (dossiers ? demanderNouveauDossier() : creer());
 
   if (flottant) {
+    // Sur « Nos gars », ce « + » passerait pour « ajouter un gars », et il cacherait les totaux.
+    if (chemin === "/dossiers/gars") return null;
     return (
       <button
         type="button"

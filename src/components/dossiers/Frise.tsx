@@ -55,7 +55,7 @@ const COLONNES = "md:grid md:grid-cols-[20rem_minmax(0,1fr)]";
  *  - à la souris, ceux qui gèrent les dossiers les déplacent ou tirent un bord ;
  *  - au doigt, on touche un dossier pour l'ouvrir (glisser ferait défiler la page).
  */
-export function Frise({ section, initiaux }: { section: Section; initiaux: Dossier[] }) {
+export function Frise({ section, initiaux, ouvrirId }: { section: Section; initiaux: Dossier[]; ouvrirId?: string }) {
   const ctx = useContexte();
   const gerer = peutGererDossiers(ctx);
   const { notifier } = useNotifications();
@@ -64,12 +64,22 @@ export function Frise({ section, initiaux }: { section: Section; initiaux: Dossi
   const [aujourdhui, setAujourdhui] = useState(() => maintenant());
   const [vue, setVue] = useState<VueFrise>("trimestre");
   const [ref, setRef] = useState<DateTime>(aujourdhui);
-  const [panneau, setPanneau] = useState<{ dossier: Dossier | null; cle: number } | null>(null);
+  const [panneau, setPanneau] = useState<{ dossier: Dossier | null; cle: number } | null>(() => {
+    // Lien depuis la page « Nos gars » : ce dossier s'ouvre en arrivant.
+    const dossier = ouvrirId && initiaux.find((d) => d.id === ouvrirId);
+    return dossier ? { dossier, cle: 0 } : null;
+  });
   const [glisse, setGlisse] = useState<{ id: string; geste: Geste; jours: number } | null>(null);
   const prise = useRef<{ dossier: Dossier; geste: Geste; x: number; largeurJour: number; bouge: boolean } | null>(null);
   const vientDeGlisser = useRef(false);
 
   const ouvrir = (dossier: Dossier | null) => setPanneau((p) => ({ dossier, cle: (p?.cle ?? 0) + 1 }));
+
+  function fermerPanneau() {
+    setPanneau(null);
+    // Recharger la page ne doit pas rouvrir le dossier.
+    if (ouvrirId) window.history.replaceState(null, "", "/dossiers");
+  }
 
   const recharger = useCallback(async () => {
     setAujourdhui(maintenant());
@@ -224,6 +234,7 @@ export function Frise({ section, initiaux }: { section: Section; initiaux: Dossi
                 const place = placer(dates, f) ?? { gauche: dates.debut > dernier ? 100 : 0, largeur: 0, avant: false, apres: false };
                 const etat = etatDossier(dates, aujourdhui);
                 const canaux = canauxRgb(d.couleur);
+                const chef = d.chef?.nom;
                 const enMain = glisse?.id === d.id;
                 return (
                   <motion.li
@@ -273,9 +284,9 @@ export function Frise({ section, initiaux }: { section: Section; initiaux: Dossi
                         }}
                       >
                         <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0" style={{ width: `${partEcoulee(dates, f, aujourdhui)}%`, background: `rgb(${canaux} / 0.5)` }} />
-                        {d.client && (
+                        {(d.client || chef) && (
                           <span className="pointer-events-none relative hidden h-full items-center px-3.5 text-[0.78rem] font-medium text-white md:@min-[7rem]:flex">
-                            <span className="truncate">{d.client}</span>
+                            <span className="truncate">{[d.client, chef].filter(Boolean).join(" · ")}</span>
                           </span>
                         )}
                         {gerer && !place.avant && <Poignee geste="debut" />}
@@ -333,7 +344,7 @@ export function Frise({ section, initiaux }: { section: Section; initiaux: Dossi
       )}
 
       {panneau && (
-        <PanneauDossier key={panneau.cle} section={section} dossier={panneau.dossier} dossiers={tries} gerer={gerer} fermer={() => setPanneau(null)} />
+        <PanneauDossier key={panneau.cle} section={section} dossier={panneau.dossier} dossiers={tries} gerer={gerer} fermer={fermerPanneau} />
       )}
     </div>
   );

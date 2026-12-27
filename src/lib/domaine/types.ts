@@ -27,7 +27,12 @@ export type Tache = TacheLigne & {
 };
 
 /** Un dossier avec son créateur (section « Dossiers »). */
-export type Dossier = DossierLigne & { createur: PersonneResume | null };
+export type Dossier = DossierLigne & { createur: PersonneResume | null; chef: Chef | null };
+
+/** Un gars des chantiers (liste « Nos gars ») : un nom, pas un compte. */
+export type Equipier = Pick<Tables["equipiers"]["Row"], "id" | "nom" | "actif">;
+export type Chef = Pick<Equipier, "id" | "nom">;
+export type JourTravaille = Pick<Tables["jours_travailles"]["Row"], "dossier_id" | "equipier_id" | "jour">;
 
 /** Tout ce que l'interface doit savoir sur la personne connectée. */
 export type Contexte = {
@@ -65,7 +70,7 @@ export type SaisieTache = {
 /** Champs saisis dans le formulaire d'un dossier. */
 export type SaisieDossier = Pick<DossierLigne, "nom" | "client" | "debut" | "fin" | "couleur" | "observations">;
 
-export const SELECTION_DOSSIER = "*, createur:profils!dossiers_cree_par_fkey(id, nom, email)" as const;
+export const SELECTION_DOSSIER = "*, createur:profils!dossiers_cree_par_fkey(id, nom, email), chef:equipiers!dossiers_chef_fkey(id, nom)" as const;
 
 /** Colonnes lues pour chaque tâche (avec les jointures). */
 export const SELECTION_TACHE =

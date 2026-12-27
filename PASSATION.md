@@ -43,7 +43,9 @@ Modèle de données (détail dans `supabase/migrations/`) :
 | `sections` | Les sections (slug, nom, couleur, ordre, genre : `calendrier` ou `dossiers`). Une section s'ajoute avec une ligne SQL (README, section 5). |
 | `profils` | Une ligne par compte (nom, `est_admin`, `actif`), créée automatiquement à la création du compte Auth. |
 | `acces_sections` | Rôle d'une personne dans une section : `employe` ou `responsable`. |
-| `dossiers` | Les dossiers de la frise : nom, client, premier et dernier jour, couleur, observations. |
+| `dossiers` | Les dossiers de la frise : nom, client, premier et dernier jour, couleur, observations, chef d'équipe (`chef_id`, facultatif). |
+| `equipiers` | « Nos gars » : un nom et `actif`. Ce ne sont pas des comptes. Jamais supprimés : on cesse de les proposer. |
+| `jours_travailles` | Une ligne = ce gars a travaillé ce jour-là sur ce dossier. Lisible seulement par l'admin et le responsable des dossiers. Supprimer un dossier efface ses jours. |
 | `taches` | Les tâches (section, titre, début/fin, statut, urgente, assignée à, créée par, origine). |
 
 ---
@@ -78,10 +80,11 @@ supabase/migrations/20261222100000_observations.sql               case « observ
 supabase/migrations/20261222110000_notifications_push.sql        notifications de rappel : table abonnements_push, rappels par notification d'abord
 supabase/migrations/20261226100000_entreprises.sql                niveau « entreprise » : cloison entre entreprises, publication temps réel de `entreprises`, sans diffusion des suppressions
 supabase/migrations/20261226120000_dossiers.sql                  section « Dossiers » : table dossiers (dates en jours), règles d'accès, publication temps réel
+supabase/migrations/20261227100000_jours_travailles.sql          « Nos gars » : tables equipiers et jours_travailles, colonne dossiers.chef_id, règles d'accès, publication temps réel
 ```
 
 - Avec **Supabase Cloud** : `npx supabase link --project-ref …` puis `npx supabase db push` (README, section 6a).
-- Avec **Supabase auto-hébergé** : appliquer les 10 fichiers dans l'ordre (par exemple avec `psql`) sur la base, ou utiliser `npx supabase db push --db-url postgresql://…`. Les migrations ajoutent `taches`, `dossiers` et `entreprises` à la publication `supabase_realtime` si elle existe : vérifier que le temps réel est actif.
+- Avec **Supabase auto-hébergé** : appliquer les 11 fichiers dans l'ordre (par exemple avec `psql`) sur la base, ou utiliser `npx supabase db push --db-url postgresql://…`. Les migrations ajoutent `taches`, `dossiers`, `jours_travailles` et `entreprises` à la publication `supabase_realtime` si elle existe : vérifier que le temps réel est actif.
 
 ### Ce qu'il ne faut PAS envoyer en production
 
@@ -197,7 +200,7 @@ Le plan de déploiement proposé (clé de déploiement, Caddy, systemd, migratio
 - **Caddy** : l'appli envoie déjà `X-Frame-Options: DENY`, `X-Content-Type-Options`, `Referrer-Policy` et `Permissions-Policy`. Ajouter HSTS, sans envoyer d'autres valeurs pour ces quatre en-têtes. Garder le même mode SSL Cloudflare que `maquettes.gleamly.fr` (Full strict).
 - **Contrôle de la clé secrète** après chaque build (aucune occurrence dans `.next/static`, aucune variable secrète préfixée `NEXT_PUBLIC_`) : garder tel que prévu.
 - **Après les migrations**, vérifier :
-  - les tables `sections`, `profils`, `acces_sections`, `taches` et `dossiers`, RLS activée ;
+  - les tables `sections`, `profils`, `acces_sections`, `taches`, `dossiers`, `equipiers` et `jours_travailles`, RLS activée ;
   - 4 lignes dans `sections` (dont « Dossiers », `genre = 'dossiers'`) ;
   - `taches` et `entreprises` dans la publication `supabase_realtime`, sans les suppressions (`pubdelete` à faux).
 - **Premier admin**, une fois le SMTP en place : `npm run creer-admin -- <adresse de Rayane> "Rayane Ouali"`, en tant que `mdc`, avec l'environnement de production (demander l'adresse à Rayane). Si les e-mails ne partent pas encore, utiliser `--mot-de-passe` et laisser Rayane saisir le mot de passe lui-même.

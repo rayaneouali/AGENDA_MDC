@@ -1,17 +1,22 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { clsx } from "clsx";
-import { CalendarRange, Check, Layers, NotebookPen, Trash2, UserRound } from "lucide-react";
+import { CalendarRange, Check, HardHat, Layers, NotebookPen, Trash2, UserRound } from "lucide-react";
 import { useNotifications } from "@/components/fournisseurs/Notifications";
 import { ChampIcone, LigneDetail, Rubrique } from "@/components/taches/EditeurTache";
 import { Rotor } from "@/components/ui/Chargement";
 import { EnTetePanneau, Panneau } from "@/components/ui/Panneau";
 import { maintenant, relatif, versParis } from "@/lib/domaine/dates";
 import { COULEURS_DOSSIER, couleurProposee, dureeJours, echeance, enMemeTemps, etatDossier, jourDe, texteDates, versDate, type Dates } from "@/lib/domaine/dossiers";
+import { messageErreur } from "@/lib/domaine/erreurs";
 import { nomAffiche } from "@/lib/domaine/libelles";
 import { creerDossier, modifierDossier, supprimerDossier } from "@/lib/domaine/mutations";
+import { nombreDeJours } from "@/lib/domaine/requetes";
+import { texteJours } from "@/lib/domaine/pointage";
+import { supabaseNavigateur } from "@/lib/supabase/navigateur";
 import type { Dossier, Section } from "@/lib/domaine/types";
+import { Pointage } from "./Pointage";
 
 type Props = {
   section: Section;
@@ -23,14 +28,81 @@ type Props = {
   fermer: () => void;
 };
 
-export function PanneauDossier({ fermer, ...props }: Props) {
+const ONGLETS = [
+  { id: "gars", libelle: "Qui est là ?" },
+  { id: "infos", libelle: "Infos du dossier" },
+] as const;
+
+export function PanneauDossier({ fermer, dossier: ouvert, ...props }: Props) {
+  // Un dossier qu'on vient de créer reste ouvert, pour choisir tout de suite le chef et cocher les gars.
+  const [dossier, setDossier] = useState(ouvert);
+  const [onglet, setOnglet] = useState<(typeof ONGLETS)[number]["id"]>("gars");
+  const idOnglets = useId();
+  const { section, dossiers, gerer } = props;
+
   return (
-    <Panneau fermer={fermer} focusPanneau={props.dossier !== null}>
+    <Panneau fermer={fermer} focusPanneau={ouvert !== null}>
       {({ fermer: demanderFermeture, marquerSale }) =>
-        props.gerer ? (
-          <Formulaire {...props} fermer={demanderFermeture} marquerSale={marquerSale} />
+        !gerer ? (
+          <Lecture section={section} dossiers={dossiers} dossier={dossier!} fermer={demanderFermeture} />
+        ) : !dossier ? (
+          <Formulaire
+            section={section}
+            dossiers={dossiers}
+            dossier={null}
+            fermer={demanderFermeture}
+            marquerSale={marquerSale}
+            onCree={(d) => {
+              setDossier(d);
+              setOnglet("gars");
+            }}
+          />
         ) : (
-          <Lecture {...props} dossier={props.dossier!} fermer={demanderFermeture} />
+          <>
+            <EnTetePanneau surtitre={section.nom} teinte={dossier.couleur} fermer={() => demanderFermeture()} />
+            <div className="px-5 pb-3 md:px-8">
+              <h2 className="truncate text-2xl font-light tracking-[-0.015em]">{dossier.nom}</h2>
+              <p className="mt-0.5 text-sm tabular-nums text-cendre">
+                {texteDates(dossier)} · {echeance(dossier)}
+              </p>
+              <div role="tablist" aria-label="Dossier" className="mt-4 flex rounded-full border border-white/[0.07] bg-white/[0.03] p-1">
+                {ONGLETS.map((o) => (
+                  <button
+                    key={o.id}
+                    type="button"
+                    role="tab"
+                    id={`${idOnglets}-${o.id}`}
+                    aria-selected={onglet === o.id}
+                    aria-controls={`${idOnglets}-${o.id}-contenu`}
+                    onClick={() => setOnglet(o.id)}
+                    className={clsx(
+                      "min-h-10 flex-1 rounded-full px-4 text-[0.84rem] font-medium transition-colors duration-300",
+                      onglet === o.id ? "bg-white text-black" : "text-cendre hover:text-white",
+                    )}
+                  >
+                    {o.libelle}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {/* Les deux restent montés : une saisie en cours n'est pas perdue quand on change d'onglet. */}
+            <div
+              role="tabpanel"
+              id={`${idOnglets}-gars-contenu`}
+              aria-labelledby={`${idOnglets}-gars`}
+              className={clsx("min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-10 md:px-8", onglet !== "gars" && "hidden")}
+            >
+              <Pointage dossier={dossier} dossiers={dossiers} onModifie={setDossier} />
+            </div>
+            <div
+              role="tabpanel"
+              id={`${idOnglets}-infos-contenu`}
+              aria-labelledby={`${idOnglets}-infos`}
+              className={clsx("min-h-0 flex-1 flex-col", onglet === "infos" ? "flex" : "hidden")}
+            >
+              <Formulaire section={section} dossiers={dossiers} dossier={dossier} fermer={demanderFermeture} marquerSale={marquerSale} />
+            </div>
+          </>
         )
       }
     </Panneau>
@@ -62,13 +134,15 @@ function Formulaire({
   dossiers,
   fermer,
   marquerSale,
-}: Omit<Props, "gerer" | "fermer"> & { fermer: (forcer?: boolean) => void; marquerSale: (sale: boolean) => void }) {
+  onCree,
+}: Omit<Props, "gerer" | "fermer"> & { fermer: (forcer?: boolean) => void; marquerSale: (sale: boolean) => void; onCree?: (dossier: Dossier) => void }) {
   const { notifier } = useNotifications();
   const [initiales] = useState(() => valeursInitiales(dossier, dossiers));
   const [v, setV] = useState(initiales);
   const [erreur, setErreur] = useState<string | null>(null);
   const [envoi, setEnvoi] = useState(false);
-  const [confirmerSuppression, setConfirmerSuppression] = useState(false);
+  /** Demande de confirmation avant de supprimer, avec le nombre de jours qui partiraient avec le dossier. */
+  const [suppression, setSuppression] = useState<{ jours: number } | null>(null);
   const refNom = useRef<HTMLTextAreaElement>(null);
   const creation = dossier === null;
 
@@ -111,8 +185,17 @@ function Formulaire({
     setEnvoi(false);
     if (!r.ok) return setErreur(r.erreur);
     marquerSale(false);
-    notifier(creation ? "Dossier ajouté." : "Modifications enregistrées.");
+    if (onCree) return onCree(r.valeur);
+    notifier("Modifications enregistrées.");
     fermer(true);
+  }
+
+  async function demanderSuppression() {
+    try {
+      setSuppression({ jours: await nombreDeJours(supabaseNavigateur(), dossier!.id) });
+    } catch (e) {
+      setErreur(messageErreur(e));
+    }
   }
 
   async function supprimer() {
@@ -135,7 +218,7 @@ function Formulaire({
       className="flex min-h-0 flex-1 flex-col"
       noValidate
     >
-      <EnTetePanneau surtitre={creation ? "Nouveau dossier" : section.nom} teinte={v.couleur} fermer={() => fermer()} />
+      {creation && <EnTetePanneau surtitre="Nouveau dossier" teinte={v.couleur} fermer={() => fermer()} />}
 
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-8 md:px-8">
         <label className="sr-only" htmlFor="nom-dossier">
@@ -236,18 +319,21 @@ function Formulaire({
 
         {dossier && (
           <div className="mt-8 border-t border-white/[0.06] pt-5">
-            {confirmerSuppression ? (
+            {suppression ? (
               <div className="flex flex-wrap items-center gap-3 animate-fondu">
-                <span className="text-sm text-brume">Supprimer définitivement ce dossier ?</span>
+                <span className="text-sm text-brume">
+                  Supprimer définitivement ce dossier ?
+                  {suppression.jours > 0 && <strong className="font-medium text-white"> {texteJours(suppression.jours)} de travail coché{suppression.jours > 1 ? "s seront perdus" : " sera perdu"}.</strong>}
+                </span>
                 <button type="button" onClick={supprimer} disabled={envoi} className="bouton-contour border-corail/60 text-[#ff8f9a] hover:bg-corail/10">
                   Oui, supprimer
                 </button>
-                <button type="button" onClick={() => setConfirmerSuppression(false)} className="bouton-fantome">
+                <button type="button" onClick={() => setSuppression(null)} className="bouton-fantome">
                   Non
                 </button>
               </div>
             ) : (
-              <button type="button" onClick={() => setConfirmerSuppression(true)} className="bouton-fantome -ml-3 text-[#ff8f9a] hover:text-[#ffb3ba]">
+              <button type="button" onClick={demanderSuppression} className="bouton-fantome -ml-3 text-[#ff8f9a] hover:text-[#ffb3ba]">
                 <Trash2 className="size-4" />
                 Supprimer le dossier
               </button>
@@ -291,9 +377,10 @@ function Lecture({ section, dossier, dossiers, fermer }: Omit<Props, "gerer" | "
           {etatDossier(dossier) === "a_venir" ? `Commence ${echeance(dossier).toLowerCase()}` : echeance(dossier)} · {texteDuree(dossier)} au total
         </p>
         <Superposes dossiers={dossiers} dates={dossier} sauf={dossier.id} />
-        {(dossier.client || dossier.observations) && (
+        {(dossier.chef || dossier.client || dossier.observations) && (
           <Rubrique libelle="Détails">
             <dl className="divide-y divide-white/[0.06] rounded-[18px] border border-white/[0.07] bg-white/[0.02]">
+              {dossier.chef && <LigneDetail icone={<HardHat className="size-4" />} libelle="Chef d'équipe" valeur={dossier.chef.nom} />}
               {dossier.client && <LigneDetail icone={<UserRound className="size-4" />} libelle="Client" valeur={dossier.client} />}
               {dossier.observations && <LigneDetail icone={<NotebookPen className="size-4" />} libelle="Observations" valeur={dossier.observations} multiligne />}
             </dl>

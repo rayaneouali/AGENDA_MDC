@@ -4,14 +4,17 @@ import { useEffect, useRef } from "react";
 import { supabaseNavigateur } from "@/lib/supabase/navigateur";
 import { ecouterChangements } from "@/lib/domaine/mutations";
 
+type TableSuivie = "taches" | "dossiers" | "jours_travailles";
+
 /**
- * Appelle `rappel` dès qu'une tâche (ou un dossier) change :
+ * Appelle `rappel` dès qu'une tâche change (ou, si on les nomme, un dossier, un jour travaillé) :
  *  - modifiée dans cette page (événement local) ;
  *  - ou modifiée par quelqu'un d'autre (temps réel Supabase, filtré par RLS).
  * Une suppression arrive par la ligne de l'entreprise : Supabase ne filtre pas
  * les suppressions, la base ne les diffuse donc pas (voir la migration « entreprises »).
  */
-export function useChangementsTaches(rappel: () => void, table: "taches" | "dossiers" = "taches") {
+export function useChangementsTaches(rappel: () => void, ...tables: TableSuivie[]) {
+  const suivies = tables.length ? tables.join(" ") : "taches";
   const refRappel = useRef(rappel);
   useEffect(() => {
     refRappel.current = rappel;
@@ -27,10 +30,10 @@ export function useChangementsTaches(rappel: () => void, table: "taches" | "doss
     const arreterLocal = ecouterChangements(declencher);
     const supabase = supabaseNavigateur();
     const canal = supabase
-      .channel(`${table}-${Math.random().toString(36).slice(2)}`)
-      .on("postgres_changes", { event: "*", schema: "public", table }, declencher)
-      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "entreprises" }, declencher)
-      .subscribe();
+      .channel(`${suivies.replaceAll(" ", "-")}-${Math.random().toString(36).slice(2)}`)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "entreprises" }, declencher);
+    for (const table of suivies.split(" ")) canal.on("postgres_changes", { event: "*", schema: "public", table }, declencher);
+    canal.subscribe();
 
     // Retour sur l'onglet du navigateur après une absence : on rafraîchit.
     const auRetour = () => {
@@ -44,5 +47,5 @@ export function useChangementsTaches(rappel: () => void, table: "taches" | "doss
       supabase.removeChannel(canal);
       document.removeEventListener("visibilitychange", auRetour);
     };
-  }, [table]);
+  }, [suivies]);
 }
