@@ -16,7 +16,7 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
 import { supabaseServeur } from "@/lib/supabase/serveur";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { changerActivation, changerRole, changerTelephone, inviter, renvoyerInvitation } from "./actions";
+import { changerActivation, changerRole, changerTelephone, creerCleAssistant, inviter, renvoyerInvitation } from "./actions";
 
 const ADMIN = "a0000000-0000-4000-8000-000000000001";
 const AUTRE = "a0000000-0000-4000-8000-000000000003";
@@ -126,6 +126,7 @@ const toutesLesActions = {
   desactiver: () => changerActivation(AUTRE, false),
   reactiver: () => changerActivation(AUTRE, true),
   changerTelephone: () => changerTelephone(AUTRE, "06 12 34 56 78"),
+  creerCleAssistant: () => creerCleAssistant(),
 };
 
 beforeEach(() => {

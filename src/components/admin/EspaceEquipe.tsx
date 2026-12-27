@@ -12,6 +12,8 @@ import { versParis } from "@/lib/domaine/dates";
 import { nomAffiche } from "@/lib/domaine/libelles";
 import { afficherTelephone, normaliserTelephone } from "@/lib/domaine/telephone";
 import type { Role } from "@/lib/domaine/types";
+import { estAssistant } from "@/lib/assistant/cle";
+import { AccesAssistant } from "./AccesAssistant";
 import { PanneauInvitation } from "./PanneauInvitation";
 import { SelecteurRole } from "./SelecteurRole";
 
@@ -37,7 +39,10 @@ export function EspaceEquipe({ equipe }: { equipe: Equipe }) {
   // Une colonne par section (Opérationnel, Bureau, Projets parallèles, Dossiers).
   const { sections, moiId } = equipe;
   const { notifier } = useNotifications();
-  const [membres, appliquerOptimiste] = useOptimistic(equipe.membres, appliquer);
+  const [tous, appliquerOptimiste] = useOptimistic(equipe.membres, appliquer);
+  // L'assistant a son propre encadré, en bas : ce n'est pas une personne de l'équipe.
+  const membres = useMemo(() => tous.filter((m) => !estAssistant(m)), [tous]);
+  const assistant = tous.find(estAssistant) ?? null;
   const [, demarrer] = useTransition();
   const [enCours, setEnCours] = useState<string | null>(null);
   const [recherche, setRecherche] = useState("");
@@ -246,6 +251,8 @@ export function EspaceEquipe({ equipe }: { equipe: Equipe }) {
         ))}
         {visibles.length === 0 && <p className="py-10 text-center text-cendre">Personne ne correspond à cette recherche.</p>}
       </div>
+
+      <AccesAssistant assistant={assistant} couper={() => assistant && activation(assistant, false)} />
 
       <p className="mt-6 text-xs leading-relaxed text-[#6b6b73]">
         Le statut d&apos;administrateur ne se donne pas depuis l&apos;application (voir le README, « Créer le premier admin »). Les comptes ne sont jamais

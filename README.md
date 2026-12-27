@@ -22,6 +22,7 @@ Une nouvelle section s'ajoute avec **une seule ligne en base**.
 - **Section Opérationnel** : une case « chef d'équipe » en plus sur chaque tâche.
 - **Rappels** des tâches urgentes : 24 h puis 1 h avant le début, à la personne assignée (sinon aux responsables de la section). D'abord par **notification** (gratuite : bouton « Activer les notifications » dans « Mon profil »), et par **SMS** seulement en secours. Chacun saisit son portable dans « Mon profil » et peut couper les SMS ; l'admin peut saisir les numéros dans Équipe. Même compte OVH que TEAMLINK (voir PASSATION.md, section 11).
 - **Équipe** (admin) : inviter par email, donner un rôle dans chaque section en un clic, retirer un accès, désactiver ou réactiver un compte.
+- **Accès de Claude** (admin, en bas de la page Équipe) : une **clé** avec laquelle une conversation Claude tient l'agenda : voir, ajouter, modifier, supprimer les tâches, les dossiers et les jours des gars. Elle ne gère ni l'équipe ni les accès. Affichée une seule fois, remplaçable ou coupée en un clic. Ce qu'elle ajoute est signé « Claude (assistant) ».
 - **Animations discrètes** : en passant d'un calendrier à l'autre, la page arrive du côté où l'on va, avec une lueur de la couleur de la section ; les tâches apparaissent en cascade quand on change de période ; sur l'accueil, une tâche terminée s'efface et les autres glissent à sa place. Le calendrier reste en 2D. Le réglage « Réduire les animations » du téléphone ou de l'ordinateur est respecté.
 - **Décor 3D** (connexion et accueil seulement, jamais derrière le calendrier) : des rayonnages dont les lisses ont les couleurs des sections, un petit drone d'inventaire qui fait briller les cartons à son passage et des palettes qui entrent et sortent des emplacements. La 3D n'est téléchargée qu'une fois la page affichée, en version allégée sur téléphone (moins de travées, 30 images/s), et elle s'arrête dès qu'elle sort de l'écran. Avec « Réduire les animations » ou sans WebGL, une image fixe la remplace.
 - Interface en français, heures de **Paris** (même sur un téléphone réglé sur un autre fuseau), installable sur l'écran d'accueil du téléphone : une bannière montre comment faire sur iPhone et iPad (Safari ne le propose jamais de lui-même) et donne un bouton « Installer » sur Android ; les emails d'invitation et de mot de passe le rappellent.
@@ -210,6 +211,7 @@ Ils vérifient que :
 
 - chaque action de l'espace Équipe est refusée à un non-admin, avant tout appel à la clé secrète ;
 - une invitation vers une section inexistante est refusée avant l'envoi de l'email ;
+- l'accès de Claude : clé bien formée exigée, pas de changement ni de suppression en masse, ni téléphones ni droits d'accès, heures comprises à l'heure de Paris ;
 - la clé secrète n'apparaît que dans un seul fichier, réservé au serveur, qu'aucun composant du navigateur n'importe ;
 - les règles affichées par l'interface (boutons, section proposée par défaut) suivent celles de la base ;
 - les couleurs des sections restent bien distinctes une fois posées sur le fond sombre.
@@ -450,6 +452,15 @@ src/
   lib/admin/                  espace Équipe : garde, actions serveur, validation
   lib/domaine/                règles métier, sections et couleurs, requêtes, dates (Europe/Paris)
 ```
+
+### L'accès de Claude (`/api/assistant`)
+
+`GET /api/assistant` avec l'en-tête `Authorization: Bearer mdc_…` donne le mode d'emploi et les sections ; `/api/assistant/<table>` lit, ajoute, modifie et supprime.
+
+- La clé ouvre la session d'un compte à part, « responsable » de chaque section, jamais admin. La demande est transmise à la base avec la clé **publique** : les règles RLS décident, comme pour une personne.
+- L'application ne garde pas la clé (Supabase n'en a qu'une empreinte). La remplacer ou couper l'accès prend effet tout de suite.
+- Modifier ou supprimer exige de désigner les lignes (50 au maximum) ; supprimer un dossier qui a des jours travaillés demande une confirmation. Au-delà de 10 mauvaises clés en 5 minutes, les essais sont bloqués.
+- La clé se colle dans les secrets réseau de l'environnement Claude (hôte : l'adresse du site), jamais dans un message.
 
 ### Les principes de sécurité
 

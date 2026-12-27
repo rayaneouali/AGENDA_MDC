@@ -36,6 +36,12 @@ describe("clé secrète Supabase", () => {
     }
   });
 
+  it("la porte de l'assistant n'utilise ni le client « super-pouvoirs », ni les cookies d'une personne", () => {
+    const porte = sources.filter((f) => f.chemin.includes(join("api", "assistant")) || f.chemin.startsWith(join("lib", "assistant")));
+    expect(porte.length).toBeGreaterThan(3);
+    for (const f of porte) expect(f.code).not.toMatch(/supabaseAdmin|supabaseServeur|next\/headers|lib\/admin/);
+  });
+
   it("aucun composant navigateur n'importe le client « super-pouvoirs »", () => {
     const fautifs = sources
       .filter((f) => /^["']use client["']/.test(f.code.trimStart()))

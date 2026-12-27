@@ -32,7 +32,7 @@ Navigateur ──HTTPS──▶ Next.js (Node, port 3001 par défaut)
 ```
 
 - **Le navigateur parle aussi directement à Supabase** (lecture et écriture des tâches, temps réel), avec la clé **publique**. C'est voulu : toute la sécurité est dans la base (RLS + déclencheurs). L'URL Supabase doit donc être joignable publiquement en HTTPS.
-- **La clé secrète** (`SUPABASE_SECRET_KEY`) n'est lue que dans `src/lib/supabase/admin.ts` (marqué `server-only`). Elle sert à deux choses : envoyer une invitation, bloquer ou débloquer un compte. Elle ne doit **jamais** être exposée au navigateur ni préfixée `NEXT_PUBLIC_`.
+- **La clé secrète** (`SUPABASE_SECRET_KEY`) n'est lue que dans `src/lib/supabase/admin.ts` (marqué `server-only`). Elle sert à trois choses : envoyer une invitation, bloquer ou débloquer un compte, créer la clé de l'accès de Claude (README, section 7). Elle ne doit **jamais** être exposée au navigateur ni préfixée `NEXT_PUBLIC_`.
 - `src/proxy.ts` (l'équivalent du « middleware » dans Next 16) rafraîchit la session et renvoie vers `/connexion` quand on n'est pas connecté.
 - Aucun stockage de fichiers, aucune tâche planifiée, aucun service tiers en dehors de Supabase et de l'envoi d'emails (SMTP).
 

@@ -2,8 +2,8 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import type { Database } from "@/types/database";
 
-/** Pages accessibles sans être connecté. */
-const PAGES_PUBLIQUES = ["/connexion", "/mot-de-passe-oublie", "/auth/confirmer", "/auth/deconnexion"];
+/** Accessibles sans être connecté. /api/assistant ne lit pas les cookies : il demande sa propre clé. */
+const PAGES_PUBLIQUES = ["/connexion", "/mot-de-passe-oublie", "/auth/confirmer", "/auth/deconnexion", "/api/assistant"];
 
 function estPublique(chemin: string) {
   return PAGES_PUBLIQUES.some((p) => chemin === p || chemin.startsWith(`${p}/`));

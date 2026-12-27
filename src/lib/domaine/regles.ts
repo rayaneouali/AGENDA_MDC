@@ -1,3 +1,4 @@
+import { estAssistant } from "@/lib/assistant/cle";
 import type { Contexte, Role, Tache } from "./types";
 
 /**
@@ -53,13 +54,13 @@ export function peutSupprimer(ctx: Contexte, t: Pick<Tache, "section_id">) {
   return estEncadrement(ctx, t.section_id);
 }
 
-/** Personnes à qui je peux assigner une tâche de cette section. */
+/** Personnes à qui je peux assigner une tâche de cette section (jamais l'assistant). */
 export function assignablesDans(ctx: Contexte, sectionId: string) {
   if (!estEncadrement(ctx, sectionId)) {
     return ctx.personnes.filter((p) => p.id === ctx.moi.id);
   }
   const membres = new Set(ctx.acces.filter((a) => a.section_id === sectionId).map((a) => a.profil_id));
-  return ctx.personnes.filter((p) => membres.has(p.id) || (ctx.moi.est_admin && p.id === ctx.moi.id));
+  return ctx.personnes.filter((p) => (membres.has(p.id) && !estAssistant(p)) || (ctx.moi.est_admin && p.id === ctx.moi.id));
 }
 
 /** Sections dans lesquelles je peux créer une tâche, dans l'ordre d'affichage. */

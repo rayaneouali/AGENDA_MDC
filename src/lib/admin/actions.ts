@@ -1,9 +1,12 @@
 "use server";
 
+import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { messageErreur } from "@/lib/domaine/erreurs";
 import type { Role } from "@/lib/domaine/types";
+import { composerCle, emailAssistant, MOTIF_EMAIL_ASSISTANT, NOM_ASSISTANT, numeroAssistant } from "@/lib/assistant/cle";
+import { oublierSessions } from "@/lib/assistant/session";
 import { AccesRefuse, exigerAdmin } from "./garde";
 import { estRole, estUuid, normaliserEmail, normaliserNom, sectionsConnues, validerAcces } from "./validation";
 import { afficherTelephone, normaliserTelephone } from "@/lib/domaine/telephone";
@@ -14,7 +17,8 @@ import { afficherTelephone, normaliserTelephone } from "@/lib/domaine/telephone"
  * Chaque action commence par `exigerAdmin()`. Les changements d'accès sont
  * écrits avec la session de l'admin : la base revérifie elle-même (RLS).
  * Le client « super-pouvoirs » n'est utilisé que pour ce que l'API publique
- * ne permet pas : inviter par email, activer / désactiver un compte.
+ * ne permet pas : inviter par email, activer / désactiver un compte, créer la
+ * clé de l'assistant.
  */
 
 export type ResultatAdmin = { ok: true; message: string } | { ok: false; erreur: string };
@@ -201,4 +205,56 @@ export async function changerActivation(profilId: unknown, actif: unknown): Prom
     revalidatePath("/admin");
     return { ok: true, message: actif ? `Compte de ${profil.email} réactivé.` : `Compte de ${profil.email} désactivé.` };
   });
+}
+
+export type ResultatCle = { ok: true; cle: string } | { ok: false; erreur: string };
+
+/**
+ * Crée la clé avec laquelle une conversation Claude tient l'agenda. Première fois :
+ * crée aussi son compte, « responsable » de chaque section, dossiers compris. Il n'est
+ * pas admin : il ne gère ni l'équipe ni les accès. Ensuite : la nouvelle clé remplace l'ancienne et rouvre l'accès s'il était coupé.
+ * La clé n'est renvoyée qu'ici : ni l'application ni la base ne peuvent la redonner.
+ */
+export async function creerCleAssistant(): Promise<ResultatCle> {
+  let cle = "";
+  const r = await enTantQuAdmin(async ({ supabase, entrepriseId }) => {
+    const { data: existant, error } = await supabase.from("profils").select("id, email").like("email", MOTIF_EMAIL_ASSISTANT).limit(1).maybeSingle();
+    if (error) return refus(messageErreur(error));
+
+    const admin = supabaseAdmin();
+    const secret = randomBytes(32).toString("base64url");
+    const numero = (existant && numeroAssistant(existant.email)) || randomBytes(8).toString("hex");
+
+    if (existant) {
+      const { error: eCle } = await admin.auth.admin.updateUserById(existant.id, { password: secret, ban_duration: "none" });
+      if (eCle) return refus(messageErreur(eCle));
+      const { error: eActif } = await admin.from("profils").update({ actif: true }).eq("id", existant.id).eq("entreprise_id", entrepriseId);
+      if (eActif) return refus(messageErreur(eActif));
+    } else {
+      const { data: sections, error: eSections } = await supabase.from("sections").select("id");
+      if (eSections) return refus(messageErreur(eSections));
+      const { data, error: eCompte } = await admin.auth.admin.createUser({
+        email: emailAssistant(numero),
+        password: secret,
+        email_confirm: true,
+        user_metadata: { nom: NOM_ASSISTANT },
+      });
+      if (eCompte) return refus(messageErreur(eCompte));
+      const id = data.user.id;
+      const { data: rattache, error: eRattache } = await admin.from("profils").update({ entreprise_id: entrepriseId }).eq("id", id).select("entreprise_id").maybeSingle();
+      const acces = (sections ?? []).map((s) => ({ profil_id: id, section_id: s.id, role: "responsable" as const }));
+      const { error: eAcces } = eRattache || rattache?.entreprise_id !== entrepriseId ? { error: eRattache ?? new Error("rattachement") } : await supabase.from("acces_sections").insert(acces);
+      if (eAcces) {
+        // Compte tout neuf et inutilisable : on ne le laisse pas traîner.
+        console.error("[admin] accès assistant", eAcces);
+        await admin.auth.admin.deleteUser(id);
+        return refus("L'accès n'a pas pu être créé. Réessayez.");
+      }
+    }
+    oublierSessions();
+    cle = composerCle(numero, secret);
+    revalidatePath("/admin");
+    return { ok: true, message: "" };
+  });
+  return r.ok ? { ok: true, cle } : r;
 }
