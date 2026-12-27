@@ -30,6 +30,40 @@ export function dureeJours(d: Dates) {
   return ecartJours(jourDe(d.debut), jourDe(d.fin)) + 1;
 }
 
+/** Jours de travail, du lundi au vendredi, premier et dernier jour compris. */
+export function joursDeTravail(d: Dates) {
+  const debut = jourDe(d.debut);
+  return Array.from({ length: dureeJours(d) }, (_, i) => debut.plus({ days: i }).weekday).filter((j) => j <= 5).length;
+}
+
+/** Les durées proposées sous les dates. */
+export const DUREES = [
+  { libelle: "1 semaine", ajout: { weeks: 1 } },
+  { libelle: "2 semaines", ajout: { weeks: 2 } },
+  { libelle: "1 mois", ajout: { months: 1 } },
+  { libelle: "3 mois", ajout: { months: 3 } },
+];
+
+/**
+ * Dernier jour d'un dossier qui dure `ajout` : toujours un vendredi, parce qu'on
+ * travaille du lundi au vendredi. « 1 semaine » à partir d'un lundi s'arrête donc
+ * le vendredi de la même semaine ; sinon, c'est le vendredi le plus proche.
+ */
+export function finApres(debut: string, ajout: { weeks?: number; months?: number }) {
+  const fin = jourDe(debut).plus(ajout).minus({ days: 1 });
+  return versDate(fin.plus({ days: fin.weekday === 1 ? -3 : 5 - fin.weekday }));
+}
+
+/** Le premier jour change, la durée reste : « 1 semaine » reste une semaine qui finit un vendredi. */
+export function garderLaDuree(d: Dates, debut: string) {
+  const choisie = DUREES.find((x) => finApres(d.debut, x.ajout) === d.fin);
+  if (choisie) return finApres(debut, choisie.ajout);
+  const fin = jourDe(debut).plus({ days: dureeJours(d) - 1 });
+  const vendredi = versDate(fin.minus({ days: Math.max(0, fin.weekday - 5) }));
+  // Une fin choisie exprès un week-end est respectée.
+  return jourDe(d.fin).weekday > 5 || vendredi < debut ? versDate(fin) : vendredi;
+}
+
 export type EtatDossier = "a_venir" | "en_cours" | "termine";
 
 export function etatDossier(d: Dates, ref: DateTime = maintenant()): EtatDossier {

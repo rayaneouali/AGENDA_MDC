@@ -8,7 +8,7 @@ import { ChampIcone, LigneDetail, Rubrique } from "@/components/taches/EditeurTa
 import { Rotor } from "@/components/ui/Chargement";
 import { EnTetePanneau, Panneau } from "@/components/ui/Panneau";
 import { maintenant, relatif, versParis } from "@/lib/domaine/dates";
-import { COULEURS_DOSSIER, couleurProposee, dureeJours, echeance, enMemeTemps, etatDossier, jourDe, texteDates, versDate, type Dates } from "@/lib/domaine/dossiers";
+import { COULEURS_DOSSIER, couleurProposee, DUREES, dureeJours, echeance, enMemeTemps, etatDossier, finApres, garderLaDuree, jourDe, joursDeTravail, texteDates, versDate, type Dates } from "@/lib/domaine/dossiers";
 import { messageErreur } from "@/lib/domaine/erreurs";
 import { nomAffiche } from "@/lib/domaine/libelles";
 import { creerDossier, modifierDossier, supprimerDossier } from "@/lib/domaine/mutations";
@@ -109,16 +109,6 @@ export function PanneauDossier({ fermer, dossier: ouvert, ...props }: Props) {
   );
 }
 
-const DUREES = [
-  { libelle: "1 semaine", ajout: { weeks: 1 } },
-  { libelle: "2 semaines", ajout: { weeks: 2 } },
-  { libelle: "1 mois", ajout: { months: 1 } },
-  { libelle: "3 mois", ajout: { months: 3 } },
-];
-
-/** Dernier jour d'un dossier qui dure exactement `ajout` à partir de `debut`. */
-const finApres = (debut: string, ajout: object) => versDate(jourDe(debut).plus(ajout).minus({ days: 1 }));
-
 function valeursInitiales(dossier: Dossier | null, dossiers: Dossier[]) {
   if (dossier) {
     const { nom, client, debut, fin, couleur, observations } = dossier;
@@ -160,7 +150,7 @@ function Formulaire({
   // Dossier existant : le dernier jour ne bouge que s'il se retrouve avant le premier.
   const changerDebut = (debut: string) => {
     if (!jourDe(debut).isValid || !datesValides) return maj({ debut });
-    const fin = creation ? versDate(jourDe(debut).plus({ days: dureeJours(v) - 1 })) : v.fin < debut ? debut : v.fin;
+    const fin = creation ? garderLaDuree(v, debut) : v.fin < debut ? debut : v.fin;
     maj({ debut, fin });
   };
 
@@ -393,8 +383,9 @@ function Lecture({ section, dossier, dossiers, fermer }: Omit<Props, "gerer" | "
 }
 
 function texteDuree(d: Dates) {
-  const n = dureeJours(d);
-  return `${n} jour${n > 1 ? "s" : ""}`;
+  const n = joursDeTravail(d);
+  // Un dossier prévu seulement un week-end : on compte ses jours tels quels.
+  return n ? `${n} jour${n > 1 ? "s" : ""} de travail` : texteJours(dureeJours(d));
 }
 
 /** Les autres dossiers qui tombent en même temps. */

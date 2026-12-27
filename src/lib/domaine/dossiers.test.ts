@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  COULEURS_DOSSIER, couleurProposee, decaler, deplacerPeriode, dureeJours, echeance, enMemeTemps, etatDossier, fenetre, jourDe,
+  COULEURS_DOSSIER, couleurProposee, decaler, deplacerPeriode, dureeJours, DUREES, echeance, enMemeTemps, etatDossier, fenetre, finApres, garderLaDuree, jourDe, joursDeTravail,
   partEcoulee, placeAujourdhui, placer, reperesJours, reperesMois, texteDates, titreFenetre, trier, versDate,
 } from "./dossiers";
 
@@ -12,6 +12,33 @@ describe("dates d'un dossier", () => {
     expect(dureeJours(d("2026-03-02", "2026-03-02"))).toBe(1);
     expect(dureeJours(d("2026-03-28", "2026-03-30"))).toBe(3); // passage à l'heure d'été le 29
     expect(dureeJours(d("2026-10-24", "2026-10-26"))).toBe(3); // retour à l'heure d'hiver le 25
+  });
+
+  it("une semaine va du lundi au vendredi", () => {
+    // 2026-03-02 est un lundi.
+    expect(finApres("2026-03-02", { weeks: 1 })).toBe("2026-03-06");
+    expect(finApres("2026-03-02", { weeks: 2 })).toBe("2026-03-13");
+    expect(joursDeTravail(d("2026-03-02", "2026-03-06"))).toBe(5);
+    expect(joursDeTravail(d("2026-03-02", "2026-03-13"))).toBe(10);
+    expect(joursDeTravail(d("2026-03-07", "2026-03-08"))).toBe(0);
+  });
+
+  it("toutes les durées finissent un vendredi, jamais avant le début, quel que soit le premier jour", () => {
+    for (let i = 0; i < 400; i++) {
+      const debut = versDate(jourDe("2026-01-01").plus({ days: i }));
+      const fins = DUREES.map((x) => finApres(debut, x.ajout));
+      expect(fins.map((f) => jourDe(f).weekday)).toEqual([5, 5, 5, 5]);
+      expect([debut, ...fins]).toEqual([debut, ...fins].sort());
+      expect(new Set(fins).size).toBe(4);
+      expect(joursDeTravail({ debut, fin: fins[0] })).toBeGreaterThanOrEqual(4);
+    }
+  });
+
+  it("changer le premier jour garde la durée choisie", () => {
+    expect(garderLaDuree(d("2026-03-02", "2026-03-06"), "2026-03-09")).toBe("2026-03-13"); // 1 semaine
+    expect(garderLaDuree(d("2026-03-02", "2026-03-06"), "2026-03-10")).toBe("2026-03-13"); // 1 semaine, mais dès le mardi
+    expect(garderLaDuree(d("2026-03-02", "2026-03-04"), "2026-03-05")).toBe("2026-03-06"); // 3 jours : pas de fin un samedi
+    expect(garderLaDuree(d("2026-03-02", "2026-03-07"), "2026-03-09")).toBe("2026-03-14"); // fini un samedi exprès
   });
 
   it("à venir, en cours, terminé : les deux bornes sont incluses", () => {
